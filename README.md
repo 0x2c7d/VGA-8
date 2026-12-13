@@ -1,6 +1,6 @@
 # VGA-8
 
-**ANSI-VGA-8 — the ANSI terminal contract, on black.**
+**ANSI-VGA-8**
 
 ```
 000000  FFFFFF  FF0000  00FF00  0000FF  FFFF00  00FFFF  FF00FF
@@ -11,7 +11,7 @@ Eight pure VGA primaries on black. **No grays. No tints. No ninth color. No brig
 
 A complete minimal Wayland desktop environment built on one rule: *every app on the
 system is themed to the same standard, and every color holds exactly one job everywhere
-it appears.* 
+it appears , same keybinds everywhere possible * 
 
 Reference machine: ThinkPad A485 (Ryzen 5 PRO 2500U, 10 GiB RAM) — full session in
 **~700 MB RAM**, idle load ~0.2.

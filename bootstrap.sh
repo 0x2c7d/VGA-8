@@ -48,14 +48,18 @@ echo "  ok: $(. /etc/os-release && echo "$PRETTY_NAME"), user=$USER"
 if [ "$SKIP_PACKAGES" = 0 ]; then
     echo "── stage 2/5: packages"
     # niri        = WM      foot          = terminal (source of the palette standard)
-    # btop        = system monitor       yazi = file manager
+    # btop        = system monitor       yazi = file manager (terminal workflow)
     # zathura(+pdf-mupdf) = PDF viewer   micro = editor (EDITOR=VISUAL=micro)
     # fish        = shell                fuzzel = launcher
+    # pcmanfm     = conventional GUI file manager (downloads, previews, drag-and-drop)
+    # xarchiver   = GUI archive ops      keepassxc = password manager
+    # brave-origin-bin = browser, native Wayland (ozone hints set in niri misc)
     # pipewire/wireplumber/pipewire-pulse = audio (wpctl)
     # xdg-desktop-portal-gtk = portals (screenshots, file dialogs)
     # vimix-cursors = cursor theme referenced by niri display.kdl
     # wl-clipboard = wl-copy/wl-paste    brightness = sysfs script in ~/.local/bin
     PKGS="niri foot btop zathura zathura-pdf-mupdf yazi micro fish fuzzel \
+pcmanfm xarchiver keepassxc brave-origin-bin \
 pipewire pipewire-alsa pipewire-pulse wireplumber \
 xdg-desktop-portal-gtk vimix-cursors wl-clipboard \
 git curl cachyos-fish-config"

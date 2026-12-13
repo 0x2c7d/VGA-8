@@ -18,7 +18,7 @@ BACKUP="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)-install"
 # DRY is a flag, not a value — never set it to a word a command might share
 # a name with (`yes` hangs forever when $DRY expands to it: bash ran /usr/bin/yes).
 DRY=""
-[ "${1:-}" = "--dry-run" ] && DRY=1
+if [ "${1:-}" = "--dry-run" ]; then DRY=1; fi
 
 # map: <repo subdir>:<file within it>  →  <target path under $HOME>
 # note: btop and micro link at the *directory* level only for their static parts;
@@ -43,7 +43,7 @@ LINKS=(
 
 link_one() {  # $1 = repo-relative source, $2 = target under $HOME
     local src="$DOTFILES/$1" dst="$HOME/$2"
-    mkdir -p "$(dirname "$dst")"
+    if [ -z "$DRY" ]; then mkdir -p "$(dirname "$dst")"; fi
 
     if [ -L "$dst" ]; then
         local cur; cur="$(readlink -f "$dst" 2>/dev/null || true)"
@@ -52,7 +52,7 @@ link_one() {  # $1 = repo-relative source, $2 = target under $HOME
             return
         fi
         echo "  relink   $2"
-        [ -z "$DRY" ] && ln -sfn "$src" "$dst"
+        if [ -z "$DRY" ]; then ln -sfn "$src" "$dst"; fi
         return
     fi
 
@@ -68,12 +68,12 @@ link_one() {  # $1 = repo-relative source, $2 = target under $HOME
     fi
     # link runs in BOTH cases — backup then link, never backup OR link
     echo "  link       $2 → $src"
-    [ -z "$DRY" ] && ln -sfn "$src" "$dst"
+    if [ -z "$DRY" ]; then ln -sfn "$src" "$dst"; fi
 }
 
 echo "VGA-8 install"
 echo "repo: $REPO"
-[ -n "$DRY" ] && echo "(dry run — nothing touched)"
+if [ -n "$DRY" ]; then echo "(dry run — nothing touched)"; fi
 echo
 
 for entry in "${LINKS[@]}"; do
@@ -82,7 +82,7 @@ for entry in "${LINKS[@]}"; do
 done
 
 # runtime dirs micro expects (not linked, just present)
-[ -z "$DRY" ] && mkdir -p "$HOME/.config/micro/backups" "$HOME/.config/micro/buffers"
+if [ -z "$DRY" ]; then mkdir -p "$HOME/.config/micro/backups" "$HOME/.config/micro/buffers"; fi
 
 echo
 echo "done."

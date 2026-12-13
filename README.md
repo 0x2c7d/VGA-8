@@ -154,4 +154,4 @@ What's missing is designed and labeled, not overlooked:
 
 ---
 
-> **VGA-8 — eight primaries. No grays. No ninth. No brights. No pretense.**
+> **VGA-8 by 0x2c7d**

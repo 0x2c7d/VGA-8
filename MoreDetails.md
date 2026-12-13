@@ -102,14 +102,15 @@ Applications occupy predictable positions, and navigation between them is perfor
 
 For example:
 
-- `Ctrl + ← / →`: Move between adjacent applications.
+- `Mod + ← / →`: Focus adjacent columns (H/J/K/L work too).
+- `Mod + Ctrl + ← / →`: Move a column to another position or workspace.
 - `Mod + Ctrl + Enter`: Open the application launcher.
-- Directional shortcuts: Navigate and rearrange windows.
-- Number shortcuts: Switch workspaces.
+- Number shortcuts (`Mod + 1–9`): Switch workspaces.
+- Column width: `Mod + - / =`; window height: `Mod + Shift + - / =`.
 
 The layout is designed to minimize visual searching and pointer interaction.
 
-Applications open at full column width by default. When multiple applications need to be visible simultaneously, their widths can be reduced using `Ctrl + Mod + + / -`.
+Applications open at full column width by default. When multiple applications need to be visible simultaneously, their widths can be reduced using `Mod + - / =`.
 
 This provides a simple distinction between two working modes:
 
@@ -149,7 +150,8 @@ A typical interaction looks like this:
 1. Open a terminal.
 2. Enter `y` and launch Yazi.
 3. Navigate visually to the desired directory.
-4. Exit using `Ctrl + Q`.
+4. Exit using `q` — Yazi's quit key, which also writes the cwd-file the wrapper reads
+   (`Q` quits without it; Ctrl+Q is unbound).
 5. Return to the terminal in the directory selected in Yazi.
 6. Execute the required command.
 

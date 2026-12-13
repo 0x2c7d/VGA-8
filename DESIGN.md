@@ -4,7 +4,7 @@
 the README says *what* is installed; this says *why it looks like this*.*
 
 
-##  The stack, and what each choice is *for*
+## 1. The stack, and what each choice is *for*
 
 ```
 niri 26.04          scrollable-tiling Wayland compositor — the WM

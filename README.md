@@ -11,7 +11,7 @@ Eight pure VGA primaries on black. **No grays. No tints. No ninth color. No brig
 
 A complete minimal Wayland desktop environment built on one rule: *every app on the
 system is themed to the same standard, and every color holds exactly one job everywhere
-it appears , same keybinds everywhere possible * 
+it appears — same keybinds everywhere possible.
 
 Reference machine: ThinkPad A485 (Ryzen 5 PRO 2500U, 10 GiB RAM) — full session in
 **~700 MB RAM**, idle load ~0.2.
@@ -29,6 +29,7 @@ zathura       PDF reader, recolored onto black paper
 btop          system monitor, vga8.theme (pty-verified)
 PipeWire      audio; wpctl for volume
 Brave         browser, native Wayland (ozone)
+pcmanfm/xarchiver/keepassxc   conventional GUI ops: files, archives, passwords
 ```
 
 ## Install

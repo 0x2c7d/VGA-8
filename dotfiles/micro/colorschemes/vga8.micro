@@ -34,10 +34,9 @@
 #
 # bend, documented honestly: constant.string/character spend green. green's home role
 # is success/copied/added (yazi marker_copied, btop free space, diff-added here);
-# string literals take the "inert positive content" end of it. the deleted helix theme
-# spent yellow on strings, but yellow already holds find/match + warning desktop-wide,
-# and a string that reads like a search match is a lie. helix is gone, so nothing
-# live disagrees — this is the syntax standard now.
+# string literals take the "inert positive content" end of it. yellow already holds
+# find/match + warning desktop-wide, and a string that reads like a search match is a
+# lie — so strings spend green, and this is the syntax standard.
 #
 # micro mechanics verified under pty (2026-12-12):
 #   - color-link values are "fg,bg"; cursor-line uses its FIRST value as the line bg

@@ -1,9 +1,8 @@
 #!/bin/sh
 # brightness up|down|get — sysfs fallback.
 #
-# why this exists: brightnessctl isn't installed, and the niri keybinds used to call
-# `qs -c noctalia-shell ipc call brightness ...` for a noctalia-shell that isn't
-# installed either. both were dead. this talks to /sys directly, no deps.
+# why this exists: brightnessctl isn't installed. this talks to /sys directly,
+# no deps, no daemon — two file writes don't need a service.
 #
 # caveat: /sys/class/backlight/*/brightness is currently root:root 0644 on this box,
 # so writes are denied even though the user is in the `video` group. fix with a udev

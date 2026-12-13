@@ -1,7 +1,7 @@
 # vga8 btop theme — the VGA-8 standard
 # palette available: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
 #
-# role map (one color, one job — same rules as fuzzel/helix/yazi):
+# role map (one color, one job — same rules as fuzzel/yazi):
 #   white   = structural chrome (box outlines, dividers, box titles) + plain text
 #   cyan    = activity in motion (cpu graph, process bars, proc mini-graphs, download)
 #             + keybind hints, since a hint is a navigational affordance
@@ -20,15 +20,15 @@
 # yazi's marker_marked comment makes for yellow.
 #
 # no gray exists in this palette. inactive text spends magenta (the demotion channel,
-# the role comments hold in helix) instead of inventing a 9th color the way micro's
-# vga8 scheme had to (#808080). this is the one place helix's problem shows up.
+# the role comments hold) instead of inventing a 9th color the way the old micro scheme
+# had to (#808080).
 #
 # flat graphs: mid/end left empty deliberately. gradients imply a severity ramp, and
 # a pure-primary palette has no ramp to give you.
 #
 # the capacity bar (mem/disk) is the one place distinct hues earn their keep — free/
 # cached/available/used are four adjacent segments that must be told apart at a glance,
-# which is the same exception helix grants its diagnostic underline triad.
+# which is the exception that earns its keep: four adjacent segments, four hues.
 
 # ─── surface + text ───
 theme[main_bg]="#000000"

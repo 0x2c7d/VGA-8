@@ -12,7 +12,7 @@
 
     debug {
         // Lets activation tokens from other processes work even when the serial is
-        // stale — was needed for noctalia's notification actions, still generally useful.
+        // stale — generally useful for notification actions.
         honor-xdg-activation-with-invalid-serial
     }
 

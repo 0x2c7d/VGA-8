@@ -59,8 +59,7 @@ reduction: fewer moving parts to theme, break, or trust.
 
 **User services are minimal**: niri, dbus, pipewire trio, portal stack. Everything
 else is spawned on demand by keybind. Nothing autostarts (`autostart.kdl` is
-documented-empty — the old noctalia-shell line was removed *because the binary isn't
-installed*, i.e. dead config was deleted rather than left to rot).
+documented-empty — dead autostart lines were deleted rather than left to rot).
 
 ## 3. The foot standard — the central idea
 
@@ -113,10 +112,10 @@ niri's layout is themed to match, not just the colors:
   fullscreen app's keyboard grab. A laptop env should assume misbehaving fullscreen.
 - Wayland-native environment variables are set in `misc.kdl` (QT/QT5 to wayland,
   Electron ozone hint auto) so apps don't fall back to X11 paths on their own.
-- **Dormant config is honest config**: `display.kdl` still carries DP-1/HDMI-A-1 blocks
-  from the desktop era (the machine's only output is eDP-1 @ 1.25 scale, which niri
-  handles via fallback), and the commented media/lock binds in `keybinds.kdl` say
-  exactly which backend is missing for each. Nothing pretends to work.
+- **Dormant config is honest config**: `display.kdl` carries no output blocks — the
+  only output is eDP-1 @ 1.25 scale, which niri handles via fallback — and the
+  commented media/lock binds in `keybinds.kdl` say exactly which backend is missing
+  for each. Nothing pretends to work.
 
 ## 3. Idempotence and reversibility
 

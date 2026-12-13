@@ -10,7 +10,7 @@ end
 #    # smth smth
 #end
 
-# Hermes Agent — ensure ~/.local/bin is on PATH
+# ensure ~/.local/bin is on PATH (brightness, env.fish wrappers)
 fish_add_path "$HOME/.local/bin"
 
 # ---- Environment for Wayland and portals (must be set BEFORE niri starts) ----

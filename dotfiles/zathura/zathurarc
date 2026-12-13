@@ -4,12 +4,12 @@
 #   white  = page ink + statusbar text + plain text (structural)
 #   black  = surface (window, statusbar) + every inverted fg
 #   yellow = search highlight — same role fuzzel's match and yazi's find_keyword hold
-#   magenta= completion group headers (the demotion channel, as in helix comments)
+#   magenta= completion group headers (the demotion channel)
 #   red    = error notifications only
 #   green/blue/cyan unused — a PDF viewer has no success/failure axis, and spending
 #            them here would break the 1-color-1-role rule for no gain
 #
-# inversion, same move as foot's cursor, fuzzel's selection and helix's ui.selection:
+# inversion, same move as foot's cursor and fuzzel's selection:
 # the inputbar, the active completion row and the active index entry are all black on
 # white. no new color is spent on "this widget has focus".
 #

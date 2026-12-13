@@ -10,8 +10,7 @@ binds {
     Mod+CTRL+Return                     hotkey-overlay-title="Open App Launcher:" { spawn-sh "fuzzel"; }
 
     // ─── Audio ───
-    // wpctl/PipeWire directly. these were `qs -c noctalia-shell ipc call volume ...`,
-    // but noctalia-shell isn't installed, so the keys were already doing nothing.
+    // wpctl/PipeWire directly — no shell backend involved.
     XF86AudioRaiseVolume                allow-when-locked=true { spawn-sh "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"; }
     XF86AudioLowerVolume                allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
     XF86AudioMute                       allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
@@ -24,11 +23,10 @@ binds {
     XF86MonBrightnessDown               allow-when-locked=true { spawn-sh "brightness down"; }
 
     // ─── Unbound: nothing installed to serve them ───
-    // all of these pointed at `qs -c noctalia-shell`, which isn't installed, so they
-    // were dead keys before and still are. uncomment once the backend exists.
+    // uncomment once the named backend exists.
     //   media keys  -> needs `playerctl` (MPRIS; pipewire-pulse carries no playback state)
     //   lock screen -> needs `swaylock` (niri has no built-in lock)
-    //   session menu-> needs a launcher with a session backend (noctalia, waybar, ...)
+    //   session menu-> needs a launcher with a session backend (waybar, ...)
     // XF86AudioNext                    allow-when-locked=true { spawn-sh "playerctl next"; }
     // XF86AudioPrev                    allow-when-locked=true { spawn-sh "playerctl previous"; }
     // XF86AudioPlay                    allow-when-locked=true { spawn-sh "playerctl play-pause"; }

@@ -76,8 +76,15 @@ echo "── stage 3/5: dotfiles"
 if [ "$SKIP_SYSTEM" = 0 ]; then
     echo "── stage 4/5: system fixes"
 
-    # backlight udev rule — /sys brightness is root:root 0644 by default, writes denied
-    if sudo test -w /sys/class/backlight/*/brightness 2>/dev/null; then
+    # backlight udev rule — /sys brightness is root:root 0644 by default, writes denied.
+    # the udev rule chowns writes to the `video` group, so the user must be in it.
+    if ! id -nG | grep -qw video; then
+        echo "  group: adding $USER to video (takes effect at next login)"
+        sudo usermod -aG video "$USER"
+    fi
+    # test as the user, not as root — root bypasses permission checks, so
+    # `sudo test -w` is always true and the udev rule would never install.
+    if [ -w /sys/class/backlight/*/brightness ]; then
         echo "  ok: backlight already writable, udev rule not needed"
     else
         echo "  install: /etc/udev/rules.d/90-backlight.rules"

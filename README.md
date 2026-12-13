@@ -13,24 +13,7 @@ A complete minimal Wayland desktop environment built on one rule: *every app on 
 system is themed to the same standard, and every color holds exactly one job everywhere
 it appears — same keybinds everywhere possible.
 
-Reference machine: ThinkPad A485 (Ryzen 5 PRO 2500U, 10 GiB RAM) — full session in
-**~700 MB RAM**, idle load ~0.2.
-
-## The stack
-
-```
-niri 26.04    scrollable-tiling Wayland compositor (the WM — keyboard-first by construction)
-foot          terminal — source of truth for the palette
-fish          shell; starts the session on tty1, no display manager
-fuzzel        Wayland launcher
-micro         editor ($EDITOR / $VISUAL) — terminal Ctrl grammar, no mode dialect
-yazi          file manager (cwd-preserving `y` wrapper in fish)
-zathura       PDF reader, recolored onto black paper
-btop          system monitor, vga8.theme (pty-verified)
-PipeWire      audio; wpctl for volume
-Brave         browser, native Wayland (ozone)
-pcmanfm/xarchiver/keepassxc   conventional GUI ops: files, archives, passwords
-```
+Full environment, architecture and rationale: [DESIGN.md](DESIGN.md).
 
 ## Install
 

@@ -58,9 +58,10 @@ if [ "$SKIP_PACKAGES" = 0 ]; then
     # xdg-desktop-portal-gtk = portals (screenshots, file dialogs)
     # vimix-cursors = cursor theme referenced by niri display.kdl
     # wl-clipboard = wl-copy/wl-paste    brightness = sysfs script in ~/.local/bin
+    # xwayland-satellite = X11 app support without a full X org
     PKGS="niri foot btop zathura zathura-pdf-mupdf yazi micro fish fuzzel \
 pcmanfm xarchiver keepassxc brave-origin-bin \
-pipewire pipewire-alsa pipewire-pulse wireplumber \
+pipewire pipewire-alsa pipewire-pulse wireplumber xwayland-satellite \
 xdg-desktop-portal-gtk vimix-cursors wl-clipboard \
 git curl cachyos-fish-config"
     sudo pacman -S --needed --noconfirm $PKGS

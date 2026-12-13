@@ -1,0 +1,37 @@
+#!/bin/sh
+# brightness up|down|get — sysfs fallback.
+#
+# why this exists: brightnessctl isn't installed, and the niri keybinds used to call
+# `qs -c noctalia-shell ipc call brightness ...` for a noctalia-shell that isn't
+# installed either. both were dead. this talks to /sys directly, no deps.
+#
+# caveat: /sys/class/backlight/*/brightness is currently root:root 0644 on this box,
+# so writes are denied even though the user is in the `video` group. fix with a udev
+# rule, e.g.:
+#   /etc/udev/rules.d/90-backlight.rules
+#     ACTION=="add", SUBSYSTEM=="backlight", RUN+="/bin/chgrp video $sysdev/power/%k/brightness" ...
+# or simply: sudo chmod 664 /sys/class/backlight/amdgpu_bl1/brightness  (resets on reboot)
+
+dev=$(ls -d /sys/class/backlight/* 2>/dev/null | head -1)
+[ -n "$dev" ] || { echo "brightness: no backlight device found" >&2; exit 1; }
+
+max=$(cat "$dev/max_brightness" 2>/dev/null) || exit 1
+cur=$(cat "$dev/brightness" 2>/dev/null) || exit 1
+[ -n "$max" ] && [ "$max" -gt 0 ] || exit 1
+
+step=$(( max / 20 ))
+[ "$step" -gt 0 ] || step=1
+
+case "$1" in
+    up)   v=$(( cur + step )); [ "$v" -gt "$max" ] && v=$max ;;
+    down) v=$(( cur - step )); [ "$v" -lt 1 ] && v=1 ;;
+    get)  echo $(( cur * 100 / max )); exit 0 ;;
+    *)    echo "usage: brightness up|down|get" >&2; exit 1 ;;
+esac
+
+if echo "$v" > "$dev/brightness" 2>/dev/null; then
+    echo $(( v * 100 / max ))
+else
+    echo "brightness: write denied to $dev/brightness (see header for the udev fix)" >&2
+    exit 1
+fi

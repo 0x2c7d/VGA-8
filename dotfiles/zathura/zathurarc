@@ -1,0 +1,67 @@
+# zathura theme — VGA-8 standard
+# palette available: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+# roles used:
+#   white  = page ink + statusbar text + plain text (structural)
+#   black  = surface (window, statusbar) + every inverted fg
+#   yellow = search highlight — same role fuzzel's match and yazi's find_keyword hold
+#   magenta= completion group headers (the demotion channel, as in helix comments)
+#   red    = error notifications only
+#   green/blue/cyan unused — a PDF viewer has no success/failure axis, and spending
+#            them here would break the 1-color-1-role rule for no gain
+#
+# inversion, same move as foot's cursor, fuzzel's selection and helix's ui.selection:
+# the inputbar, the active completion row and the active index entry are all black on
+# white. no new color is spent on "this widget has focus".
+#
+# page inversion: recolor maps the document's light color to recolor-lightcolor and its
+# dark color to recolor-darkcolor. black paper + white ink means both born-digital PDFs
+# and scanned pages land on foot's surface instead of the old white paper that was the
+# only white thing on an otherwise black desktop. keephue stops figures and charts from
+# being flattened to grayscale on the way in.
+
+# ─── page ───
+set pages-per-row 2
+set default-bg "#000000"
+set default-fg "#ffffff"
+set recolor true
+set recolor-lightcolor "#000000"
+set recolor-darkcolor "#ffffff"
+set recolor-keephue true
+
+# ─── chrome ───
+set statusbar-fg "#ffffff"
+set statusbar-bg "#000000"
+set inputbar-fg "#000000"
+set inputbar-bg "#ffffff"
+
+# ─── search ───
+set highlight-color "#ffff00"
+set highlight-active-color "#ffff00"
+
+# ─── notifications ───
+set notification-fg "#ffffff"
+set notification-bg "#000000"
+set notification-error-fg "#ff0000"
+set notification-error-bg "#000000"
+set notification-warning-fg "#ffff00"
+set notification-warning-bg "#000000"
+
+# ─── completion + index (inverted when active) ───
+set completion-fg "#ffffff"
+set completion-bg "#000000"
+set completion-group-fg "#ff00ff"
+set completion-group-bg "#000000"
+set completion-highlight-fg "#000000"
+set completion-highlight-bg "#ffffff"
+set index-fg "#ffffff"
+set index-bg "#000000"
+set index-active-fg "#000000"
+set index-active-bg "#ffffff"
+set render-loading-fg "#000000"
+set render-loading-bg "#ffffff"
+
+# ─── behaviour ───
+set scroll-step 60
+set selection-clipboard clipboard
+set window-title-basename true
+set statusbar-home-tilde true

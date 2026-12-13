@@ -1,0 +1,14 @@
+# backlight writes for the `video` group.
+#
+# why this exists: /sys/class/backlight/*/brightness is root:root 0644 by default,
+# so `brightness up/down` (sysfs, no deps) gets EACCES even though the user is in
+# `video`. reads work; only writes are denied. this rule chowns the write path to
+# `video` and makes it group-writable at device-add time.
+#
+# note: udev %k is the backlight device name (e.g. amdgpu_bl1, intel_backlight).
+# the wildcard covers any subsystem device, so it survives GPU swaps.
+#
+# install:  sudo install -m 0644 90-backlight.rules /etc/udev/rules.d/
+#           sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=backlight
+# verify:   ls -l /sys/class/backlight/*/brightness  →  should be root:video, 0664
+ACTION=="add|change", SUBSYSTEM=="backlight", RUN{program}+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN{program}+="/bin/chmod g+w /sys/class/backlight/%k/brightness"

@@ -1,0 +1,93 @@
+# vga8 btop theme — the VGA-8 standard
+# palette available: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+#
+# role map (one color, one job — same rules as fuzzel/helix/yazi):
+#   white   = structural chrome (box outlines, dividers, box titles) + plain text
+#   cyan    = activity in motion (cpu graph, process bars, proc mini-graphs, download)
+#             + keybind hints, since a hint is a navigational affordance
+#   green   = capacity at rest (free space)
+#   blue    = committed/consumed (used space)
+#   magenta = the secondary channel (cached space, upload, inactive/disabled text)
+#   yellow  = heat/attention (temperature gauge, followed process row)
+#   red     = errors only — left unset on purpose, btop paints its own panic text
+#   black   = surface (main_bg, meter tracks) + every inverted fg
+#
+# focus/selection solved by inversion, same move as foot's cursor and fuzzel's
+# selection: selected row = black on white. no new color spent on "this row is focused".
+#
+# followed row gets yellow bg, NOT the white inversion, because followed and selected
+# rows are on screen at the same moment and must be told apart — the same argument
+# yazi's marker_marked comment makes for yellow.
+#
+# no gray exists in this palette. inactive text spends magenta (the demotion channel,
+# the role comments hold in helix) instead of inventing a 9th color the way micro's
+# vga8 scheme had to (#808080). this is the one place helix's problem shows up.
+#
+# flat graphs: mid/end left empty deliberately. gradients imply a severity ramp, and
+# a pure-primary palette has no ramp to give you.
+#
+# the capacity bar (mem/disk) is the one place distinct hues earn their keep — free/
+# cached/available/used are four adjacent segments that must be told apart at a glance,
+# which is the same exception helix grants its diagnostic underline triad.
+
+# ─── surface + text ───
+theme[main_bg]="#000000"
+theme[main_fg]="#ffffff"
+theme[title]="#ffffff"
+theme[hi_fg]="#00ffff"
+theme[inactive_fg]="#ff00ff"
+theme[graph_text]="#ffffff"
+theme[meter_bg]="#000000"
+
+# ─── process box ───
+theme[proc_misc]="#00ffff"
+theme[selected_bg]="#ffffff"
+theme[selected_fg]="#000000"
+theme[followed_bg]="#ffff00"
+theme[followed_fg]="#000000"
+theme[proc_banner_bg]="#ffffff"
+theme[proc_banner_fg]="#000000"
+theme[proc_follow_bg]="#ffff00"
+theme[proc_pause_bg]="#000000"
+theme[process_start]="#00ffff"
+theme[process_mid]="#00ffff"
+theme[process_end]="#00ffff"
+
+# ─── structure: every outline and divider is chrome ───
+theme[cpu_box]="#ffffff"
+theme[mem_box]="#ffffff"
+theme[net_box]="#ffffff"
+theme[proc_box]="#ffffff"
+theme[div_line]="#ffffff"
+
+# ─── heat: the only severity gauge on screen ───
+theme[temp_start]="#ffff00"
+theme[temp_mid]="#ffff00"
+theme[temp_end]="#ffff00"
+
+# ─── activity ───
+theme[cpu_start]="#00ffff"
+theme[cpu_mid]="#00ffff"
+theme[cpu_end]="#00ffff"
+
+# ─── capacity bar: four adjacent segments, four distinct hues ───
+theme[free_start]="#00ff00"
+theme[free_mid]="#00ff00"
+theme[free_end]="#00ff00"
+theme[cached_start]="#ff00ff"
+theme[cached_mid]="#ff00ff"
+theme[cached_end]="#ff00ff"
+theme[available_start]="#00ffff"
+theme[available_mid]="#00ffff"
+theme[available_end]="#00ffff"
+theme[used_start]="#0000ff"
+theme[used_mid]="#0000ff"
+theme[used_end]="#0000ff"
+
+# ─── network: two directions must differ; magenta is the only unspent hue ───
+theme[download_start]="#00ffff"
+theme[download_mid]="#00ffff"
+theme[download_end]="#00ffff"
+theme[upload_start]="#ff00ff"
+theme[upload_mid]="#ff00ff"
+theme[upload_end]="#ff00ff"

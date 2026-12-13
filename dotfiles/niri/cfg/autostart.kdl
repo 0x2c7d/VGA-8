@@ -1,0 +1,6 @@
+// ────────────── Startup Applications ──────────────
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Miscellaneous#spawn-sh-at-startup
+//
+// nothing spawns at startup right now. the commented line that used to live here
+// started noctalia-shell (qs -c noctalia-shell); that binary isn't installed, so it
+// was already inert.

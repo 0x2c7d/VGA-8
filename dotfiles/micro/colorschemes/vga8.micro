@@ -1,0 +1,102 @@
+# vga8 — micro colorscheme, the VGA-8 standard
+# palette available: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+#
+# roles, one color each, matching yazi/fuzzel/btop/zathura:
+#   white   = structural chrome + plain text (default, symbol, brackets, match-brace)
+#   cyan    = orientation/navigation: functions and types are jump targets,
+#             symbol.tags lead somewhere, underlined text is a link,
+#             current-line-number says "you are here", gutter-info = info severity
+#   yellow  = attention: todo, numbers/preproc (they shout), diff-modified (needs a look),
+#             gutter-warning = warning severity
+#   green   = positive/added content: diff-added, string+character literals
+#   red     = errors/cut: error, diff-deleted, gutter-error
+#   blue    = symbolic names: bare identifiers (yazi spends blue on symlinks/special —
+#             same "this name is a reference, not the thing itself" flavor)
+#   magenta = demotion/decoration: comments, keywords/statements (structural noise —
+#             demoting them keeps the eye on identifiers), line numbers, plain gutter,
+#             statusline suggestions
+#   black   = surface + every inverted fg
+#
+# focus/active solved by inversion, same move as foot's cursor / fuzzel's selection /
+# yazi's tabs: statusline and tabbar.active are black on white; the inactive tabbar
+# and statusline.inactive are white on black. the old scheme gave tabbar and
+# statusline the SAME black-on-white, so active and inactive tabs were indistinguishable.
+#
+# no gray exists. the old scheme spent TWO off-palette grays:
+#   - #808080 on line-number/gutter/indent-char. indent-char is the nasty one:
+#     micro paints EVERY space in the file with it (verified via pty, not docs),
+#     so the old scheme rendered every space on screen as a gray dot.
+#     now: line-number = italic magenta (the demotion channel), indent-char = white
+#     (spaces are surface — invisible is correct), gutter = magenta.
+#   - #1A1A1A on cursor-line/color-column. a 9th color for "current line" when the
+#     cyan current-line-number already says "you are here". both set to black
+#     (surface) — the line bg is simply absent, no color spent on it.
+#
+# bend, documented honestly: constant.string/character spend green. green's home role
+# is success/copied/added (yazi marker_copied, btop free space, diff-added here);
+# string literals take the "inert positive content" end of it. the deleted helix theme
+# spent yellow on strings, but yellow already holds find/match + warning desktop-wide,
+# and a string that reads like a search match is a lie. helix is gone, so nothing
+# live disagrees — this is the syntax standard now.
+#
+# micro mechanics verified under pty (2026-12-12):
+#   - color-link values are "fg,bg"; cursor-line uses its FIRST value as the line bg
+#   - attributes parse: "bold #FF0000", "italic #FF00FF" both emit correctly (tcolor)
+#   - real link names include: statusline.inactive, statusline.suggestions,
+#     tabbar.active, gutter-info, match-brace — all themed below, none left to fallback
+
+color-link default "#FFFFFF,#000000"
+color-link comment "#FF00FF"
+
+color-link identifier "#0000FF"
+color-link identifier.class "#00FFFF"
+color-link identifier.var "#0000FF"
+color-link identifier.url "#00FFFF"
+color-link function "#00FFFF"
+
+color-link constant "#FFFF00"
+color-link constant.number "#FFFF00"
+color-link constant.string "#00FF00"
+color-link constant.character "#00FF00"
+color-link constant.bool "#FFFF00"
+
+color-link symbol "#FFFFFF"
+color-link symbol.brackets "#FFFFFF"
+color-link symbol.tag "#00FFFF"
+color-link symbol.math "#FFFF00"
+
+color-link type "#00FFFF"
+color-link type.keyword "#FF00FF"
+color-link type.class "#00FFFF"
+color-link type.extended "default"
+
+color-link special "#FF00FF"
+color-link statement "#FF00FF"
+color-link statement.class "#FF00FF"
+color-link preproc "#FFFF00"
+
+color-link underlined "#00FFFF"
+color-link error "bold #FF0000"
+color-link todo "bold #FFFF00"
+
+color-link diff-added "#00FF00"
+color-link diff-modified "#FFFF00"
+color-link diff-deleted "#FF0000"
+
+color-link gutter "#FF00FF"
+color-link gutter-error "#FF0000"
+color-link gutter-warning "#FFFF00"
+color-link gutter-info "#00FFFF"
+
+color-link statusline "#000000,#FFFFFF"
+color-link statusline.inactive "#FFFFFF,#000000"
+color-link statusline.suggestions "#FF00FF"
+color-link tabbar "#FFFFFF,#000000"
+color-link tabbar.active "#000000,#FFFFFF"
+
+color-link line-number "italic #FF00FF"
+color-link current-line-number "#00FFFF"
+color-link indent-char "#FFFFFF"
+color-link cursor-line "#000000,#000000"
+color-link color-column "#000000"
+color-link match-brace "#FFFFFF"

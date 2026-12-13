@@ -123,9 +123,11 @@ binds {
     Mod+W                               { toggle-column-tabbed-display; }
 
     // ─── Screenshots ───
-    CTRL+Shift+1                        { screenshot; }
-    CTRL+Shift+2                        { screenshot-screen; }
-    CTRL+Shift+3                        { screenshot-window; }
+    // Mod-based so the whole session lives under one modifier grammar.
+    // Mod+Shift+1/2/3 are free (numbers alone are workspaces, Mod+Ctrl+moves).
+    Mod+Shift+1                         { screenshot; }
+    Mod+Shift+2                         { screenshot-screen; }
+    Mod+Shift+3                         { screenshot-window; }
 
     // ─── Emergency Escape Key ───
     // Use this when a fullscreen app blocks your keybinds.

@@ -139,7 +139,9 @@ python3 - <<'PYEOF'
 import pty, os, re, sys, time, select, signal, tempfile
 
 PAL = {(0,0,0),(255,255,255),(255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255)}
-ANSI16 = {(0,0,0),(255,255,255),(255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255)}  # foot maps these via palette
+# ordered tuple, not a set — indexed by ANSI code mod 8. foot maps all of
+# 0-15 onto these 8 primaries (regular + bright), so bright codes reduce too.
+ANSI16 = ((0,0,0),(255,0,0),(0,255,0),(255,255,0),(0,0,255),(255,0,255),(0,255,255),(255,255,255))
 fail = 0
 
 def run_pty(cmd, env=None, wait=3.0, keys=b""):
@@ -170,6 +172,16 @@ def run_pty(cmd, env=None, wait=3.0, keys=b""):
     except ChildProcessError: pass
     return data.decode("utf-8", errors="replace")
 
+def resolve256(idx):
+    """xterm-256 index -> the RGB a compliant terminal would actually emit."""
+    if idx < 16:
+        return ANSI16[idx % 8]               # system palette; foot maps it to primaries
+    if idx < 232:
+        n = idx - 16
+        return ((n // 36) % 6 * 51, (n // 6) % 6 * 51, n % 6 * 51)
+    v = 8 + 10 * (idx - 232)                 # 24-step gray ramp — never a primary
+    return (v, v, v)
+
 def sgr_colors(text):
     colors = set()
     for m in re.finditer(r"\x1b\[([0-9;]*)m", text):
@@ -178,33 +190,37 @@ def sgr_colors(text):
         while i < len(params):
             p = params[i]
             if p.isdigit() and p in ("38", "48") and i+2 < len(params) and params[i+1] == "5" and params[i+2].isdigit():
-                idx = int(params[i+2]); colors.add(("x256", idx)); i += 3; continue
+                idx = int(params[i+2]); colors.add(resolve256(idx)); i += 3; continue
             if p.isdigit() and p in ("38", "48") and i+4 < len(params) and params[i+1] == "2" \
                     and all(params[i+k].isdigit() for k in (2,3,4)):
                 colors.add(tuple(int(params[i+k]) for k in (2,3,4))); i += 5; continue
-            if p.isdigit() and 16 <= int(p) <= 231:
-                n = int(p) - 16
-                r = (n//36)%6*51; g = (n//6)%6*51; b = n%6*51
-                colors.add(("x16", n)); i += 1; continue
-            # NOTE: parens matter — "a and b or c or d" parsed as "(a and b) or c or d",
-            # which ran int(p) on empty/non-numeric params and crashed on real SGR streams.
+            # NOTE: order matters — bright codes 90-97/100-107 live INSIDE 16-231,
+            # so they must be resolved as ANSI16 (n%8) first, or they get tagged as
+            # cube colors and never palette-checked.
             if p.isdigit() and (30 <= int(p) <= 37 or 40 <= int(p) <= 47 or 90 <= int(p) <= 97 or 100 <= int(p) <= 107):
-                n = int(p) % 8
+                n = int(p) % 10   # 30-37/40-47/90-97/100-107 all reduce to palette 0-7
                 colors.add(ANSI16[n]); i += 1; continue
+            if p.isdigit() and 16 <= int(p) <= 231:
+                colors.add(resolve256(int(p))); i += 1; continue
             i += 1
     return colors
 
 def report(name, colors):
     global fail
+    if not colors:
+        # "no colors emitted" means the app ignored its config and drew plain text —
+        # exactly the silent-fallback lie verify.sh exists to catch. not a pass.
+        print(f"  \u2717 {name}: emitted NO colors at all — theme ignored?")
+        fail = 1
+        return
     rgb = {c for c in colors if isinstance(c, tuple) and len(c) == 3 and all(isinstance(x,int) for x in c)}
     off = [c for c in rgb if c not in PAL]
     gray = [c for c in rgb if c[0]==c[1]==c[2] and c not in {(0,0,0),(255,255,255)}]
-    n256 = {c for c in colors if isinstance(c, tuple) and c[0] in ("x256","x16")}
     if off or gray:
         print(f"  \u2717 {name}: {len(rgb)} unique rgb, off-palette={sorted(off)[:4]}, grays={sorted(gray)[:4]}")
         fail = 1
     else:
-        print(f"  \u2713 {name}: {len(rgb)} unique colors, all pure primaries, 0 grays (+{len(n256)} 256-mode)")
+        print(f"  \u2713 {name}: {len(rgb)} unique colors, all pure primaries, 0 grays")
 
 # btop with our theme
 out = run_pty(["btop"], wait=3.0)

@@ -219,13 +219,11 @@ def sgr_colors(text):
             if p.isdigit() and (30 <= int(p) <= 37 or 40 <= int(p) <= 47 or 90 <= int(p) <= 97 or 100 <= int(p) <= 107):
                 n = int(p) % 10   # 30-37/40-47/90-97/100-107 all reduce to palette 0-7
                 colors.add(ANSI16[n]); i += 1; continue
-            # bare 39/49/58/59 = "back to terminal default fg/bg" — not a color choice.
-            # left unparsed they land in the 16..231 branch below and resolve256(39)
-            # invents cube color (0,153,255) — caught on chawan's link reset (2026-12-17).
-            if p.isdigit() and int(p) in (39, 49, 58, 59):
-                i += 1; continue
-            if p.isdigit() and 16 <= int(p) <= 231:
-                colors.add(resolve256(int(p))); i += 1; continue
+            # anything left is a bare attribute code (1 bold, 7 reverse, 22 normal
+            # intensity, 39 default-fg, ...) — a bare param is NEVER a color: cube
+            # colors only exist after a 38/48 introducer, fixed colors were handled
+            # above. the old 16..231 fallback here invented colors out of attribute
+            # codes (39 → (0,153,255), 22 → (0,51,0)) — both caught on chawan, 2026-12-17.
             i += 1
     return colors
 

@@ -26,6 +26,13 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 ## Commits (recent)
 `5734b23` K's opener fix · `35060a0` openers · `f9a9d92`+`62de81e` xdg-terminal-exec + mimeapps · morning arc: yazi 26.x theme rewrite, foot wrapper, mimeapps defaults (power cut ~09:20 survived everything, committed same morning).
 
+## Chawan (cha) — added 2026-12-17
+- `dotfiles/chawan/config.toml` → linked as single file (`chawan:config.toml`), NOT the dir — cha writes runtime files (auto-mailcap etc.) into the config dir; repo stays clean.
+- Binary is **`cha`** (Arch packaging choice, not `chawan`). Config path: `~/.config/chawan/config.toml` (cha-config(5)).
+- Theme: true-color/true-black pinned, links forced **cyan** via user-style `!important` (UA sheet spends blue on dark / yellow on light per prefers-color-scheme), **yellow** search/marks highlight (`display.highlight-color`), `minimum-contrast = 0` (K: correction dragged colors toward gray — e.g. h1 landing on 116,116,116; foot is already correct). `images = true` + `scripting = true` globally (K's call; doc-recommended alternative is per-site `[[siteconf]]`).
+- UA sheet marks `<code>` with `-cha-reverse` (white on black) = already the inversion rule, kept.
+- **verify.sh latent bug fixed**: bare SGR 39/49/58/59 = "terminal default fg/bg", must not fall into the 16..231 cube branch — `39` was resolving to fake cube color (0,153,255) on cha's link reset. chawan exposed it; btop/micro never emitted bare 39.
+
 ## Open threads
 None hard. Next touch = whatever K wants themed/configured next.
 

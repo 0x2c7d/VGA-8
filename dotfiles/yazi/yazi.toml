@@ -1,9 +1,52 @@
+# yazi.toml — VGA-8 standard
+# 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+#
+# openers, one job each — Enter picks the FIRST matching rule:
+#   text/code  -> micro (block = true: yazi's pty, micro takes the screen,
+#                 q exits back — same terminal grammar as everything else)
+#   pdf        -> zathura (orphan = true: GUI app, survives yazi exiting)
+#   html       -> built-in open (xdg-open -> brave, the renderer of record —
+#                 same job mimeapps.list gives it system-wide)
+#
+# prepend_rules, NOT rules: `rules` replaces the built-in rule set and leaves
+# every unmatched mime with no opener at all (that was this file's old bug —
+# only pdf opened). prepend keeps the built-ins as fallback: images, video,
+# archives etc. keep working without us listing them here.
+#
+# globs catch whatever mime detection misses (yazi reports some code files as
+# text/plain, others as application/octet-stream depending on /etc/mime.globals)
+
 [opener]
+micro = [
+  { run = 'micro "$@"', desc = "micro", block = true },
+]
 pdf = [
-  { run = 'zathura "$@"', orphan = true },
+  { run = 'zathura "$@"', desc = "zathura", orphan = true },
 ]
 
 [open]
-rules = [
+prepend_rules = [
+  # html renders in brave, matching mimeapps.list — before text/* can eat it
+  { mime = "text/html", use = "open" },
+  # prose and data
+  { mime = "text/*", use = "micro" },
+  { mime = "application/json", use = "micro" },
+  { mime = "application/xml", use = "micro" },
+  { mime = "application/x-shellscript", use = "micro" },
+  # code extensions whose mime may resolve oddly
+  { url = "*.py", use = "micro" },
+  { url = "*.c", use = "micro" },
+  { url = "*.h", use = "micro" },
+  { url = "*.rs", use = "micro" },
+  { url = "*.js", use = "micro" },
+  { url = "*.lua", use = "micro" },
+  { url = "*.toml", use = "micro" },
+  { url = "*.yaml", use = "micro" },
+  { url = "*.yml", use = "micro" },
+  { url = "*.ini", use = "micro" },
+  { url = "*.cfg", use = "micro" },
+  { url = "*.conf", use = "micro" },
+  { url = "*.fish", use = "micro" },
+  # pdf: keep the old rule, now as a prepend so built-ins survive it
   { mime = "application/pdf", use = "pdf" },
 ]

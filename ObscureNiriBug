@@ -1,0 +1,19 @@
+### Niri autostart
+
+VGA-8 assumes a standalone Niri setup without a desktop environment or graphical display manager.
+
+By default on VGA-8 , Fish launches Niri from TTY1:
+
+```fish
+if test (tty) = /dev/tty1
+    exec niri-session -l
+end
+```
+
+The `-l` flag prevents `niri-session` from spawning another login shell.
+
+**If using a desktop environment, display manager, or another external login/session manager**, remove the `-l` flag or disable this Fish autostart block entirely, depending on how Niri is launched.
+
+Do not enable multiple independent session launch methods simultaneously.
+
+I'd recommend using only the theme dotfiles if you mean to make your own mix based on this setup.

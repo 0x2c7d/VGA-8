@@ -1,35 +1,67 @@
-# yazi theme — VGA-8 standard
+# yazi theme — VGA-8 standard (yazi 26.x schema)
 # palette available: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+# source of truth: foot.ini — the 17 standard color names resolve through the
+# terminal palette foot defines, so plain names are used everywhere and no
+# [palette] section is needed (it no longer exists in the theme schema anyway,
+# and with pure primaries there was never anything to define).
 #
-# roles, one color each, no decorative reuse:
-#   white   = structural chrome (borders, titles, separators, plain text)
-#   cyan    = orientation (cwd, current path, info severity)
-#   yellow  = find/match highlight + warning severity (same role as fuzzel/btop — desktop-wide consistency)
-#   magenta = file-type signal: directories
+# roles, one color each, matching fuzzel/btop/micro:
+#   white   = structural chrome (borders, titles, separators) AND all plain text —
+#             foot's console paints nothing but white text; yazi's listings do the same
+#   cyan    = orientation (cwd, current-path indicator, info severity, progress
+#             activity — same "in motion / you are here" role as btop's cpu)
+#   yellow  = find/match highlight + warning severity (desktop-wide, same as fuzzel/btop)
+#   magenta = decoration/demotion — spent ONLY on directory icons, nowhere in text;
+#             the terminal never paints plain text magenta, and neither does yazi
 #   blue    = file-type signal: symlinks/special files
-#   green   = copied state (strict opposite of cut — never reused elsewhere)
+#   green   = copied state + read permission (strict opposites: copied vs cut)
 #   red     = cut state + error severity (strict opposite of copied)
-#   black   = surface + every inverted fg for hover/active/selected rows
+#   black   = surface + every inverted fg for hover/active/selected
 #
-# hover/active states use inversion (bg<->fg swap), same move as foot's cursor —
-# no new color spent on "this row has focus", just flip what's already there.
-# marked (multi-select) gets its own visible identity (yellow bg) since it must
-# stay legible at the same time a different row is hovered — these two states
-# coexist on screen simultaneously, so marked cannot just borrow hover's color.
+# hover/active states use inversion (black<->white swap), same move as foot's cursor,
+# fuzzel's selection, btop's selected row, micro's statusline — no new color spent.
+# marked (multi-select) gets yellow bg because it must stay legible while a different
+# row is hovered — the two states coexist, so marked cannot borrow hover's inversion
+# (same argument as btop's followed-row).
+#
+# bends, documented honestly:
+#   - select mode main = yellow bg: it must be told apart from normal mode's white
+#     inversion while on screen at the same time — yellow's "attention" role carries
+#   - unset mode = magenta: a mode nobody asked for is decoration at best, noise at
+#     worst — magenta's role holds; it's a mode banner, not body text
+#   - directories spend magenta on their ICON only, text stays white — same move as
+#     foot's console, where the only purple on screen is whatever a program chose
+#   - perm_write red / perm_read green: the rwx trio spends the state colors rather
+#     than inventing tints; read = positive (green), write = danger (red),
+#     exec = attention (yellow), same family as copied/cut/error desktop-wide
+#
+# corners: border_set = { as = "plain" } on every popup — the yazi default is
+# rounded, and rounded is the only bend this palette never makes. powerline
+# separators in tabs/status/indicator are flattened to "" for the same reason:
+# the  glyph is a curve, and curves are not VGA-8.
+
+[flavor]
+dark  = ""
+light = ""
+
+[app]
+overall = {}
 
 [mgr]
 cwd = { fg = "cyan" }
 
-hovered          = { fg = "black", bg = "white" }
-preview_hovered  = { underline = true }
-
+# Find — yellow is the find/match color desktop-wide (fuzzel match=, btop followed=)
 find_keyword  = { fg = "black", bg = "yellow", bold = true }
 find_position = { fg = "yellow" }
+
+# Symlink target is reference text, not content — demote with italic, no gray exists
+symlink_target = { italic = true }
 
 marker_copied   = { fg = "green", bg = "green" }
 marker_cut      = { fg = "red", bg = "red" }
 marker_marked   = { fg = "black", bg = "yellow" }
 marker_selected = { fg = "black", bg = "white" }
+marker_symbol   = "│"
 
 count_copied   = { fg = "black", bg = "green" }
 count_cut      = { fg = "black", bg = "red" }
@@ -41,6 +73,9 @@ border_style  = { fg = "white" }
 [tabs]
 active   = { fg = "black", bg = "white", bold = true }
 inactive = { fg = "white", bg = "black" }
+# flat separators — the default  powerline glyphs are curves
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
 
 [mode]
 normal_main = { fg = "black", bg = "white", bold = true }
@@ -52,7 +87,22 @@ select_alt  = { fg = "yellow", bg = "black" }
 unset_main = { fg = "black", bg = "magenta", bold = true }
 unset_alt  = { fg = "magenta", bg = "black" }
 
+# Hover indicator bars — which pane holds the hovered file.
+# current = the pane itself: inversion, same move as everything else.
+# parent  = white italic: demoted by attribute, no color spent (foot paints no text).
+# preview = cyan underline: orientation, not focus.
+[indicator]
+parent  = { fg = "white", italic = true }
+current = { fg = "black", bg = "white", bold = true }
+preview = { fg = "cyan", underline = true }
+# flat bar, no  padding
+padding = { open = "", close = "" }
+
 [status]
+overall = {}
+sep_left  = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+
 perm_sep   = { fg = "white" }
 perm_type  = { fg = "white" }
 perm_read  = { fg = "green" }
@@ -63,57 +113,89 @@ progress_label  = { fg = "white", bold = true }
 progress_normal = { fg = "black", bg = "cyan" }
 progress_error  = { fg = "black", bg = "red" }
 
-[pick]
-border   = { fg = "white" }
-active   = { fg = "yellow", bold = true }
-inactive = { fg = "white" }
-
-[input]
-border   = { fg = "white" }
-title    = { fg = "white" }
-value    = { fg = "white" }
-selected = { fg = "black", bg = "white" }
-
-[cmp]
-border = { fg = "white" }
-
-[tasks]
-border  = { fg = "white" }
-title   = { fg = "white" }
-hovered = { fg = "black", bg = "white" }
-
 [which]
-mask            = { fg = "white" }
-cand            = { fg = "yellow" }
+border          = { fg = "white" }
+border_set      = { as = "plain" }
+cols            = 3
+mask            = {}
+cand            = { fg = "yellow", bold = true }
 rest            = { fg = "white" }
-desc            = { fg = "white" }
+desc            = { fg = "white", italic = true }
 separator       = "  "
 separator_style = { fg = "white" }
 
-[help]
-on      = { fg = "yellow" }
-run     = { fg = "white" }
-hovered = { fg = "black", bg = "white" }
-footer  = { fg = "black", bg = "white" }
+[confirm]
+border     = { fg = "white" }
+border_set = { as = "plain" }
+title      = { fg = "white" }
+body       = {}
+list       = {}
+btn_yes    = { fg = "black", bg = "white", bold = true }
+btn_no     = { fg = "white", bg = "black" }
+btn_labels = [ "  [Y]es  ", "  (N)o  " ]
 
 [spot]
-border   = { fg = "white" }
-title    = { fg = "white" }
-tbl_col  = { fg = "white" }
-tbl_cell = { fg = "black", bg = "white" }
+border     = { fg = "white" }
+border_set = { as = "plain" }
+title      = { fg = "white" }
+tbl_col    = { fg = "cyan" }
+tbl_cell   = { fg = "black", bg = "white" }
 
 [notify]
+border_set = { as = "plain" }
 title_info  = { fg = "cyan" }
 title_warn  = { fg = "yellow" }
 title_error = { fg = "red" }
 
+[pick]
+border     = { fg = "white" }
+border_set = { as = "plain" }
+active     = { fg = "black", bg = "white" }
+inactive   = { fg = "white" }
+
+[input]
+border     = { fg = "white" }
+border_set = { as = "plain" }
+title      = { fg = "white" }
+value      = { fg = "white" }
+selected   = { fg = "black", bg = "white" }
+
+[cmp]
+border     = { fg = "white" }
+border_set = { as = "plain" }
+active     = { fg = "black", bg = "white" }
+inactive   = { fg = "white" }
+
+[tasks]
+border     = { fg = "white" }
+border_set = { as = "plain" }
+title      = { fg = "white" }
+hovered    = { fg = "black", bg = "white" }
+
+[help]
+border     = { fg = "white" }
+border_set = { as = "plain" }
+chord      = { fg = "cyan", bold = true }
+action     = { fg = "white" }
+hovered    = { fg = "black", bg = "white", bold = true }
+
 [filetype]
 rules = [
-	{ url = "*/", fg = "magenta", bold = true },
+	# Orphan/dummy symlinks are errors — red's strict role
+	{ url = "*", is = "orphan", fg = "red" },
+	{ url = "*", is = "dummy", fg = "red" },
+	# Executables are positive content — green's home role
+	{ url = "*", is = "exec", fg = "green" },
+	# Directories: white text (foot's console rule — listings are not purple),
+	# bold to keep them structurally distinct; the magenta signal lives on the icon
+	{ url = "*/", fg = "white", bold = true },
+	# Symlinks and special files: "a reference, not the thing itself" (same flavor
+	# as micro's blue identifiers)
 	{ mime = "image/*", fg = "blue" },
 	{ mime = "{audio,video}/*", fg = "blue" },
 	{ mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "blue" },
 	{ mime = "application/{pdf,doc,rtf}", fg = "blue" },
+	# Fallback
 	{ url = "*", fg = "white" },
 ]
 
@@ -132,13 +214,3 @@ conds = [
 	{ if = "exec", text = "", fg = "green" },
 	{ if = "!dir", text = "", fg = "white" },
 ]
-
-[palette]
-black   = "#000000"
-white   = "#ffffff"
-red     = "#ff0000"
-green   = "#00ff00"
-blue    = "#0000ff"
-yellow  = "#ffff00"
-cyan    = "#00ffff"
-magenta = "#ff00ff"

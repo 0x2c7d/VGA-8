@@ -13,6 +13,15 @@
 # reclaims them for cyan. !important because sites set link colors with !important too —
 # cyan wins everywhere, and links are always "you can go there".
 #
+# surface: pages without an explicit background are already black (terminal default), and
+# sites with prefers-color-scheme:dark serve their own dark palettes (chawan reports the
+# black surface). the exception is sites that HARD-CODE a light background — chawan
+# renders them as literal white sheets with dark-gray text. the user style forces every
+# background to black and every text run to white: same move zathura's recolor does for
+# PDFs. bends: a site's own color accents are flattened (roles are desktop-wide anyway);
+# boxes that were conveyed by background alone lose their fill. link hints keep the
+# magenta decoration channel, inverted-text style (black on magenta).
+#
 # bends (documented honestly):
 #   - images + scripting are ON globally (K, 2026-12-17). scripting=true runs JS on every
 #     site; chawan's doc-recommended alternative is per-site [[siteconf]] scripting = true
@@ -26,8 +35,11 @@
 images = true
 scripting = true
 user-style = '''
+* { background: #000000 !important }
+* { color: #ffffff !important }
 a[href] { color: #00ffff !important }
 a[href]:hover { text-decoration: underline !important }
+::-cha-link-hint { background: #ff00ff !important; color: #000000 !important }
 '''
 
 [display]

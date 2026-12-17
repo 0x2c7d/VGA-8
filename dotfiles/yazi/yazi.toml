@@ -18,10 +18,10 @@
 
 [opener]
 micro = [
-  { run = 'micro "$@"', desc = "micro", block = true },
+  { run = "micro %s", desc = "micro", block = true,for="unix" },
 ]
 pdf = [
-  { run = 'zathura "$@"', desc = "zathura", orphan = true },
+  { run = "zathura %s", desc = "zathura", orphan = true },
 ]
 
 [open]

@@ -31,7 +31,8 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - Binary is **`cha`** (Arch packaging choice, not `chawan`). Config path: `~/.config/chawan/config.toml` (cha-config(5)).
 - Theme: true-color/true-black pinned, links forced **cyan** via user-style `!important` (UA sheet spends blue on dark / yellow on light per prefers-color-scheme), **yellow** search/marks highlight (`display.highlight-color`), `minimum-contrast = 0` (K: correction dragged colors toward gray — e.g. h1 landing on 116,116,116; foot is already correct). `images = true` + `scripting = true` globally (K's call; doc-recommended alternative is per-site `[[siteconf]]`).
 - UA sheet marks `<code>` with `-cha-reverse` (white on black) = already the inversion rule, kept.
-- **verify.sh latent bug fixed**: bare SGR 39/49/58/59 = "terminal default fg/bg", must not fall into the 16..231 cube branch — `39` was resolving to fake cube color (0,153,255) on cha's link reset. chawan exposed it; btop/micro never emitted bare 39.
+- **verify.sh latent bug fixed**: the SGR scanner's `16..231` fallback branch treated bare attribute codes as 256-cube colors — `39` (default-fg) resolved to fake (0,153,255), `22` (normal intensity) to (0,51,0). Cube colors only exist after a `38`/`48` introducer; fallback deleted entirely. chawan exposed both; btop/micro never emitted bare attrs in range.
+- **Black surface forced** (K asked "should background be black?"): pages without explicit bg are already black (terminal default); dark-scheme sites serve their own palettes; the exception is hard-coded light sites → user style forces `* { background: #000 !important }` + `* { color: #fff !important }`, cyan links win on specificity (`a[href]` beats `*`). Same move as zathura recolor. Link hints keep magenta channel (black on magenta).
 
 ## Open threads
 None hard. Next touch = whatever K wants themed/configured next.

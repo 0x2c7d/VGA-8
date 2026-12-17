@@ -28,6 +28,7 @@ for f in \
     dotfiles/micro/settings.json dotfiles/micro/colorschemes/vga8.micro \
     dotfiles/yazi/theme.toml dotfiles/yazi/yazi.toml \
     dotfiles/zathura/zathurarc \
+    dotfiles/chawan/config.toml \
     dotfiles/fuzzel/fuzzel.ini \
     dotfiles/mime/mimeapps.list dotfiles/bin/xdg-terminal-exec \
     dotfiles/niri/config.kdl dotfiles/niri/cfg/keybinds.kdl \
@@ -51,7 +52,7 @@ fi
 
 # ── 1. binaries ────────────────────────────────────────────────────────────────
 echo "── verify: binaries"
-for bin in niri foot btop zathura yazi micro fish fuzzel wpctl wl-copy wl-paste brightness xdg-terminal-exec; do
+for bin in niri foot btop zathura yazi micro fish fuzzel wpctl wl-copy wl-paste brightness xdg-terminal-exec cha; do
     if command -v "$bin" &>/dev/null; then ok "$bin"; else bad "$bin missing"; fi
 done
 
@@ -124,6 +125,7 @@ check_hex(root/"foot/foot.ini")
 check_hex(root/"btop/themes/vga8.theme")
 check_hex(root/"micro/colorschemes/vga8.micro")
 check_hex(root/"zathura/zathurarc")
+check_hex(root/"chawan/config.toml")
 check_hex(root/"fuzzel/fuzzel.ini")
 
 # yazi uses named colors, not hex
@@ -217,6 +219,11 @@ def sgr_colors(text):
             if p.isdigit() and (30 <= int(p) <= 37 or 40 <= int(p) <= 47 or 90 <= int(p) <= 97 or 100 <= int(p) <= 107):
                 n = int(p) % 10   # 30-37/40-47/90-97/100-107 all reduce to palette 0-7
                 colors.add(ANSI16[n]); i += 1; continue
+            # bare 39/49/58/59 = "back to terminal default fg/bg" — not a color choice.
+            # left unparsed they land in the 16..231 branch below and resolve256(39)
+            # invents cube color (0,153,255) — caught on chawan's link reset (2026-12-17).
+            if p.isdigit() and int(p) in (39, 49, 58, 59):
+                i += 1; continue
             if p.isdigit() and 16 <= int(p) <= 231:
                 colors.add(resolve256(int(p))); i += 1; continue
             i += 1
@@ -249,6 +256,15 @@ with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:
     tmp = f.name
 out = run_pty(["micro", tmp], wait=2.0, keys=b"\x11")  # ctrl-q quits micro
 report("micro (vga8)", sgr_colors(out))
+os.unlink(tmp)
+
+# chawan (cha) rendering a test page: body text + the cyan-link user style.
+# cha quits on q (close buffer -> exit when last buffer closes).
+with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
+    f.write("<html><body><h1>hello</h1><p>body text <a href='#x'>a link</a></p></body></html>")
+    tmp = f.name
+out = run_pty(["cha", tmp], wait=2.5, keys=b"q")
+report("chawan (vga8)", sgr_colors(out))
 os.unlink(tmp)
 sys.exit(fail)
 PYEOF

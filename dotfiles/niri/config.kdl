@@ -5,8 +5,6 @@ include "./cfg/display.kdl"
 include "./cfg/layout.kdl"
 include "./cfg/rules.kdl"
 include "./cfg/misc.kdl"
-// spawn-at-startup "systemctl" "--user" "import-environment" "WAYLAND_DISPLAY"
-
 animations {
     off
 }
@@ -19,5 +17,5 @@ gestures {
 
 cursor {
     xcursor-theme "Vimix-cursors"
-    xcursor-size 14
+    xcursor-size 16
 }

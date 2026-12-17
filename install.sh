@@ -32,6 +32,7 @@ LINKS=(
     "yazi:theme.toml:.config/yazi/theme.toml"
     "yazi:yazi.toml:.config/yazi/yazi.toml"
     "zathura:zathurarc:.config/zathura/zathurarc"
+    "chawan:config.toml:.config/chawan/config.toml"
     "fuzzel:fuzzel.ini:.config/fuzzel/fuzzel.ini"
     "mime:mimeapps.list:.config/mimeapps.list"
     "bin:xdg-terminal-exec:.local/bin/xdg-terminal-exec"

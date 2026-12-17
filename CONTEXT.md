@@ -1,0 +1,37 @@
+# VGA-8 — Context / Continuation
+
+*(Project state lives here. Design philosophy lives in DESIGN.md. memories.md only keeps a pointer.)*
+
+## Status (2026-12-17): done for now, all committed + pushed, tree clean
+- Repo: `~/Aria-Workspace/projects/VGA-8/`, remote `github.com/0x2c7d/VGA-8`, branch main.
+- verify.sh all green, incl. live xdg-mime defaults + pty purity checks.
+
+## Structure
+- `README.md` = install-only; `DESIGN.md` = single design doc (absorbed MoreDetails.md).
+- `bootstrap.sh` — 5 stages: checks → pacman → dotfiles symlinks (backup to `~/.dotfiles-backup/`) → system udev/cmark-bridge/chsh → verify.
+- `install.sh` — re-links dotfiles anywhere, `--dry-run`, path-relative. Idempotent, re-runnable.
+- `verify.sh` — behavioral checks: pty SGR inspection, not just "loaded OK".
+- Every themed file header: `# <app> theme — VGA-8 standard` + palette line `000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF`.
+
+## Roles (desktop-wide)
+white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/warn/attention (marked = yellow bg) · red = error/cut/write-perm · green = copied/read-perm · blue = symlinks/special · magenta = decoration/demotion only (dir ICONS + unset-mode banner, never body text) · black = surface+inversions (hover/active = fg/bg flip).
+
+## Key components + gotchas
+- **yazi theme** (`dotfiles/yazi/theme.toml`, yazi 26.9.1): no `[palette]` needed (pure primaries); plain corners on all 9 popups; bends: select-mode = yellow bg, unset-mode = magenta banner, rwx spends state colors. K's verdict: "not perfect but as much as you can do with the colors" — accepted. K deleted the theme2 variant; standard only.
+- **xdg-terminal-exec** (`dotfiles/bin/xdg-terminal-exec`): sh wrapper, foot backend (not footclient — no daemon autostart). Fixes "Unable to find terminal" for Terminal=true apps (e.g. micro from pcmanfm).
+- **mimeapps.list** (`dotfiles/mime/`): micro = all text/code, zathura-pdf-mupdf = pdf, pcmanfm = dirs, brave = http/https/html/images. Gotcha: "set as default" rewrites replace the symlink — re-run install.sh.
+- **yazi openers**: `yazi.toml` uses `prepend_rules` (plain `rules =` WIPES all built-ins — only pdf opened). Enter: text/*+json+xml+shellscript+code-ext globs → micro (block=true), pdf → zathura, text/html → built-in open (brave, matches mimeapps.list). yazi needs TIOCSWINSZ or dies on terminal size (pty drive gotcha).
+  - **K's fix (`5734b23`): `%s`, NOT `$@`.** yazi 26.x substitutes `%s`/`%s1` itself; shell `$@` is empty → blank buffer. Run strings double-quoted (`"micro %s"`); single quotes hit a yazi parse bug (K: semicolon issue). `for="unix"` added. Verified via pty.
+
+## Commits (recent)
+`5734b23` K's opener fix · `35060a0` openers · `f9a9d92`+`62de81e` xdg-terminal-exec + mimeapps · morning arc: yazi 26.x theme rewrite, foot wrapper, mimeapps defaults (power cut ~09:20 survived everything, committed same morning).
+
+## Open threads
+None hard. Next touch = whatever K wants themed/configured next.
+
+## History notes
+Stale old path `~/K-workspace/Projects/VGA-8/` — dead, don't use.
+Older Dec commits: screenshots → Mod+Shift+1/2/3; MoreDetails merged into DESIGN; stale refs removed; xwayland-satellite; verify pty gate measures colors; --dry-run set -e fix; GUI compat layer.
+
+## Environment
+CachyOS, niri (autostarts on tty1), fish, foot, fuzzel, micro, yazi, zathura, btop, pcmanfm, brave. Keyboard-first, no animations/wallpaper/DM. foot.ini = palette source of truth.

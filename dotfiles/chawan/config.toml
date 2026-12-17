@@ -1,0 +1,45 @@
+# chawan theme — VGA-8 standard
+# palette available: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+# roles spent here:
+#   white  = body text (chawan foreground; foot surface stays black)
+#   black  = surface + every inversion (status bar is reverse video, same move as
+#            foot's cursor and zathura's inputbar — "active surface" = fg/bg flip)
+#   cyan   = links (navigation/orientation — same role yazi's cursor and foot's URL hold)
+#   yellow = incremental-search + marks highlight (find = yellow, everywhere)
+#   magenta/red/green/blue unspent on purpose: chawan renders real site CSS, so spending
+#   them in a user style would fight pages that already own those meanings
+#
+# chawan's UA stylesheet colors links -cha-ansi(blue) on dark terminals; the user style
+# reclaims them for cyan. !important because sites set link colors with !important too —
+# cyan wins everywhere, and links are always "you can go there".
+#
+# bends (documented honestly):
+#   - images + scripting are ON globally (K, 2026-12-17). scripting=true runs JS on every
+#     site; chawan's doc-recommended alternative is per-site [[siteconf]] scripting = true
+#     instead of the global switch.
+#   - the UA stylesheet marks <code> with -cha-reverse (white on black). that is already
+#     the inversion rule, so it is kept, not overridden.
+#   - status bar reverse is pinned explicitly (it is also the default) so no cha update
+#     flips the one place VGA-8 says "inverted surface" lives.
+
+[buffer]
+images = true
+scripting = true
+user-style = '''
+a[href] { color: #00ffff !important }
+a[href]:hover { text-decoration: underline !important }
+'''
+
+[display]
+color-mode = "true-color"
+default-background-color = "#000000"
+default-foreground-color = "#ffffff"
+highlight-color = "#ffff00"
+image-mode = "auto"
+# K, 2026-12-17: no contrast correction. foot's surface is true black and every
+# color is a pure primary, so chawan has nothing to fix up — correction just
+# drags colors off-palette toward gray (the h1 was landing on 116,116,116).
+minimum-contrast = 0
+
+[status]
+format-mode = "reverse"

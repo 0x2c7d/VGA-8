@@ -33,6 +33,8 @@ LINKS=(
     "yazi:yazi.toml:.config/yazi/yazi.toml"
     "zathura:zathurarc:.config/zathura/zathurarc"
     "fuzzel:fuzzel.ini:.config/fuzzel/fuzzel.ini"
+    "mime:mimeapps.list:.config/mimeapps.list"
+    "bin:xdg-terminal-exec:.local/bin/xdg-terminal-exec"
     "niri:config.kdl:.config/niri/config.kdl"
     "niri:cfg:.config/niri/cfg"
     "fish:config.fish:.config/fish/config.fish"

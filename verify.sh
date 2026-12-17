@@ -29,6 +29,7 @@ for f in \
     dotfiles/yazi/theme.toml dotfiles/yazi/yazi.toml \
     dotfiles/zathura/zathurarc \
     dotfiles/fuzzel/fuzzel.ini \
+    dotfiles/mime/mimeapps.list dotfiles/bin/xdg-terminal-exec \
     dotfiles/niri/config.kdl dotfiles/niri/cfg/keybinds.kdl \
     dotfiles/fish/config.fish dotfiles/fish/conf.d/99-path.fish \
     dotfiles/bin/brightness dotfiles/bin/env.fish \
@@ -50,9 +51,25 @@ fi
 
 # ── 1. binaries ────────────────────────────────────────────────────────────────
 echo "── verify: binaries"
-for bin in niri foot btop zathura yazi micro fish fuzzel wpctl wl-copy wl-paste brightness; do
+for bin in niri foot btop zathura yazi micro fish fuzzel wpctl wl-copy wl-paste brightness xdg-terminal-exec; do
     if command -v "$bin" &>/dev/null; then ok "$bin"; else bad "$bin missing"; fi
 done
+
+# ── 1.5 system defaults — the VGA-8 apps must BE the defaults, not just installed ──
+echo "── verify: defaults"
+if command -v xdg-mime &>/dev/null; then
+    check_default() {  # $1 = mime, $2 = expected desktop file
+        local got; got="$(xdg-mime query default "$1" 2>/dev/null)"
+        if [ "$got" = "$2" ]; then ok "$1 → $got"; else bad "$1 → '$got' (want $2)"; fi
+    }
+    check_default text/plain micro.desktop
+    check_default application/json micro.desktop
+    check_default application/pdf org.pwmt.zathura-pdf-mupdf.desktop
+    check_default inode/directory pcmanfm.desktop
+    check_default x-scheme-handler/https brave-origin.desktop
+else
+    warn "xdg-mime not found — defaults unchecked"
+fi
 
 # ── 2. niri config ─────────────────────────────────────────────────────────────
 echo "── verify: niri"

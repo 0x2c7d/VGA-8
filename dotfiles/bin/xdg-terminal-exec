@@ -1,0 +1,26 @@
+#!/bin/sh
+# xdg-terminal-exec — VGA-8 wrapper, foot backend.
+# 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+#
+# GIO/xdg look this up by name when launching a Terminal=true .desktop app
+# (e.g. micro from pcmanfm). without it: "Unable to find terminal required
+# for application" — proven via `gio launch` on a dummy Terminal=true file.
+#
+# spec: optional first arg = path to a file where the wrapper must write the
+# terminal's id; the rest is the command to run. foot manages its own window
+# identity, so the id is cosmetic — write "foot" and move on.
+term_id=""
+if [ $# -gt 0 ] && [ -n "${1:-}" ] && [ "$1" != "--" ]; then
+    case "$1" in
+        /*|*.*) term_id="$1"; shift ;;
+    esac
+fi
+if [ -n "$term_id" ]; then
+    printf 'foot' > "$term_id" 2>/dev/null || true
+fi
+
+# backend: plain `foot`, NOT footclient. footclient requires a running
+# `foot --server` (proven: "is 'foot --server' running?" socket errors), and
+# VGA-8 autostarts nothing. one foot process per Terminal=true app is the
+# simpler model — fewer moving parts, no daemon to trust.
+exec foot "$@"

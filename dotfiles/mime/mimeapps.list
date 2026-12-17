@@ -1,0 +1,30 @@
+# mimeapps.list — VGA-8 standard
+# 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
+#
+# system defaults, one job per app:
+#   micro            every text/code type (.md/.txt/.json/.sh/.c/.py — the last
+#                    resolve via micro.desktop's own MimeType declarations)
+#   zathura          PDFs (pdf-mupdf variant — the one that declares application/pdf;
+#                    the main zathura.desktop declares no MimeType at all)
+#   pcmanfm          directories (GUI manager; yazi stays terminal-first via `y`)
+#   brave            URL handlers + rendered text/html + images (no standalone
+#                    image viewer in the stack — brave is the renderer of record)
+#
+# Terminal=true apps (micro) spawn through ~/.local/bin/xdg-terminal-exec.
+#
+# gotcha: apps that "set as default" (pcmanfm, gio) rewrite this file with a
+# plain file, replacing the symlink. the canonical copy lives in the repo;
+# re-run install.sh to restore the link. git tracks every divergence.
+
+[Default Applications]
+text/plain=micro.desktop
+text/markdown=micro.desktop
+application/json=micro.desktop
+application/xml=micro.desktop
+application/pdf=org.pwmt.zathura-pdf-mupdf.desktop
+inode/directory=pcmanfm.desktop
+text/html=brave-origin.desktop
+x-scheme-handler/http=brave-origin.desktop
+x-scheme-handler/https=brave-origin.desktop
+x-scheme-handler/about=brave-origin.desktop
+x-scheme-handler/unknown=brave-origin.desktop

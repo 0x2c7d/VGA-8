@@ -7,17 +7,18 @@ Structural, not per-site: every page gets square corners, flat surfaces
 black field, green focus rings, square scrollbars. Plus a New Tab
 override: clock, date, search.
 
-## Color quantizer (v0.3.0)
+## Color normalization (v0.4.0 — K's spec)
 
-Colors are quantized, not overridden. Every element's computed color /
-borders / SVG fill+stroke snaps to the **nearest of the 7 non-black
-standards** (white red green blue yellow cyan magenta), distance =
-per-channel RGB delta. Backgrounds are always forced black. Black is
-not a snap candidate, so near-black text always lands on a full-
-brightness color — contrast is structural, not a special case.
-Snap results are cached color→color: the nearest-math runs once per
-distinct color, not per element. New/dynamic nodes are caught by a
-MutationObserver (rAF-batched).
+Foreground colors are binarized **per channel**: `f(c) = 0 if c = 0,
+else 255`, independent per RGB channel. Not luminance, not grayscale,
+not nearest-color. Pure black foreground → white (special case).
+Applies to text, borders, outlines, SVG fill/stroke. Backgrounds:
+non-transparent → black; transparent stays transparent. Color alpha
+is preserved (50%-alpha white may look gray — expected). `<img>` /
+canvas / video pixels untouched — CSS only.
+Results are cached color→color (pure function): the math runs once
+per distinct color. New/re-styled nodes caught by MutationObserver
+(rAF-batched, style-attribute aware).
 
 ## Install
 

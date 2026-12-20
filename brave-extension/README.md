@@ -20,6 +20,13 @@ Results are cached color→color (pure function): the math runs once
 per distinct color. New/re-styled nodes caught by MutationObserver
 (rAF-batched, style-attribute aware).
 
+## Exclude a site (v0.5.0 — popup toggle)
+
+Click the toolbar icon → **COLORS: ON — exclude**. Toggles the
+normalization off for the current site only (structure theme stays on).
+Per-hostname, persistent, live: excluding stops + restores the exact
+original inline styles instantly; including re-bins instantly.
+
 ## Install
 
 1. `brave://extensions` (or `chrome://extensions`)
@@ -27,10 +34,11 @@ per distinct color. New/re-styled nodes caught by MutationObserver
 
 ## Files
 
-- `manifest.json` — MV3; content_scripts (css+js, document_start, all frames) + NTP override
-- `vga8.css` — structural theme (geometry, typography, black field)
-- `quantize.js` — color quantizer: nearest-of-7 snap + forced black backgrounds
+- `manifest.json` — MV3; content_scripts ×2 (MAIN: css+matchMedia · ISOLATED: quantize) + popup + NTP override
+- `vga8.css` — structural theme (geometry, typography, black field, pseudo-elements)
+- `quantize.js` — color normalizer: per-channel binarize + exclusion gate (ISOLATED world — chrome.storage is undefined in MAIN)
 - `main.js` — matchMedia patch (world MAIN): JS color-scheme sniffing also sees dark
+- `popup.html` / `popup.js` — exclude-site toggle
 - `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline)
 
 ## Palette

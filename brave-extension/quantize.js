@@ -12,8 +12,15 @@
 //   Images (<img>/canvas/video pixels) untouched — CSS-only.
 // Determinism: f is a pure function, cached color -> color; the math
 // runs once per distinct color, new/re-styled nodes pay read+write only.
+//
+// Per-site exclusion (v0.5.0): chrome.storage.local["excludeColors"] is
+// a hostname -> true map, toggled from the popup. Excluded site = structure
+// theme stays, normalization off. Live toggle: exclude stops the observer
+// and restores recorded original inline styles; include re-bins immediately.
 (() => {
   "use strict";
+
+  const STORE_KEY = "excludeColors";
 
   const snapCache = new Map(); // "r,g,b" -> normalized css color
 
@@ -70,7 +77,8 @@
   ];
   const SVG_PROPS = [["fill", "fill"], ["stroke", "stroke"]];
 
-  const done = new WeakSet();
+  let done = new WeakSet();          // replaced on (re)start
+  const origins = new Map();         // el -> [[prop, oldValue, priority], ...]
 
   // read phase: one getComputedStyle per element, queue writes
   function collect(el, jobs) {
@@ -100,9 +108,25 @@
         // skip identical inline value — stops observer feedback loops
         if (el.style.getPropertyValue(p) === v &&
             el.style.getPropertyPriority(p) === "important") continue;
+        let list = origins.get(el);
+        if (!list) { list = []; origins.set(el, list); }
+        list.push([p, el.style.getPropertyValue(p),
+                   el.style.getPropertyPriority(p)]);
         el.style.setProperty(p, v, "important");
       }
     }
+  }
+
+  // undo our writes: back to the exact pre-normalization inline styles
+  function restoreAll() {
+    for (const [el, list] of origins) {
+      for (const [p, v, pri] of list) {
+        if (v === "" && pri === "") el.style.removeProperty(p);
+        else el.style.setProperty(p, v, pri);
+      }
+      list.length = 0;
+    }
+    origins.clear();
   }
 
   function fullPass() {
@@ -114,6 +138,7 @@
   // dynamic pages: batch added/re-styled nodes per frame
   const pending = [];
   let scheduled = false;
+  let observer = null;
   function flush() {
     scheduled = false;
     const jobs = [];
@@ -121,7 +146,29 @@
     apply(jobs);
   }
 
-  new MutationObserver((muts) => {
+  function start() {
+    done = new WeakSet();
+    pending.length = 0;
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", fullPass, { once: true });
+    } else {
+      fullPass();
+    }
+    observer = new MutationObserver(onMutations);
+    observer.observe(document, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    });
+  }
+
+  function stop() {
+    if (observer) { observer.disconnect(); observer = null; }
+    restoreAll();
+  }
+
+  function onMutations(muts) {
     let touched = false;
     for (const m of muts) {
       if (m.type === "attributes") {
@@ -146,16 +193,25 @@
       scheduled = true;
       requestAnimationFrame(flush);
     }
-  }).observe(document, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["style"],
+  }
+
+  // ── per-site exclusion ────────────────────────────────────────────
+  let excluded = false;
+
+  function isExcludedHost(map) {
+    return !!(map && map[location.hostname]);
+  }
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local" || !changes[STORE_KEY]) return;
+    const now = isExcludedHost(changes[STORE_KEY].newValue);
+    if (now === excluded) return;
+    excluded = now;
+    if (now) stop(); else start();
   });
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", fullPass, { once: true });
-  } else {
-    fullPass();
-  }
+  chrome.storage.local.get(STORE_KEY, (data) => {
+    excluded = isExcludedHost(data[STORE_KEY]);
+    if (!excluded) start();
+  });
 })();

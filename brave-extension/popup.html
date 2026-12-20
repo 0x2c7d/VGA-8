@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- VGA-8 popup — exclude-website toggle (normalization only, structure stays) -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { background: #000000; color: #FFFFFF; font-family: monospace;
+         margin: 0; width: 240px; }
+  #title { padding: 6px 8px; border-bottom: 1px solid #FFFFFF; font-size: 13px; }
+  #host  { padding: 4px 8px; color: #00FFFF; font-size: 11px;
+           border-bottom: 1px solid #FFFFFF; overflow: hidden;
+           text-overflow: ellipsis; white-space: nowrap; }
+  button { display: block; width: 100%; background: #000000; color: #FFFFFF;
+           border: none; border-radius: 0; padding: 10px 8px; font-family: monospace;
+           font-size: 14px; cursor: pointer; text-align: center; }
+  button:hover { background: #FFFFFF; color: #000000; }
+  #state.on  { color: #00FF00; }
+  #state.off { color: #FF0000; }
+  #hint { padding: 4px 8px; font-size: 10px; color: #FFFFFF; opacity: 0.6; }
+</style>
+</head>
+<body>
+  <div id="title">VGA-8</div>
+  <div id="host">…</div>
+  <button id="toggle">…</button>
+  <div id="hint">normalization only — structure theme stays on</div>
+  <script src="popup.js"></script>
+</body>
+</html>

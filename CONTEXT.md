@@ -51,7 +51,7 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - Verified headless: probe page → bg rgb(0,0,0), color white, font monospace, color-scheme dark, matchMedia patched; NTP → override active, clock ticking, search focused.
 
 ## Open threads
-- `brave-extension.crx` + `.pem` at project root (packed via pack-extension); crx was packed 2026-12-20 00:34, re-pack after new commits. Uncommitted newtab.html cap fix folded into quantizer commit.
+- `brave-extension.crx` + `.pem` at project root — re-packed 2026-12-20 with quantizer (v0.3.0). **Packing gotcha:** `--pack-extension` REFUSES an existing `.pem` ("private key already exists" even with `--key=` pointing at it — Brave quirk, not upstream reuse behavior). Workaround: delete pem+crx, pack fresh, move back. New key = new extension ID; harmless here (K loads unpacked, ID comes from path).
 - Known limits (accepted): canvas/images not quantized (CSS can't reach pixels); shadow-DOM not crossed by MutationObserver; gradient parsing skipped (bg gradients die via `background-image:none` anyway).
 
 ## History notes

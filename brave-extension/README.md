@@ -5,7 +5,8 @@ VGA-8 standard theme for Chromium-based browsers (tested: Brave Origin, Chromium
 Structural, not per-site: every page gets square corners, flat surfaces
 (no shadows/gradients), monospace text (fontconfig alias, same as foot),
 black field, green focus rings, square scrollbars. Plus a New Tab
-override: clock, date, search.
+override: clock, date, search, and a tools row — direct access to
+locally built tools (ambience, timer), listed in `tools.json`.
 
 ## Color normalization (v0.4.0 — K's spec)
 
@@ -39,7 +40,8 @@ original inline styles instantly; including re-bins instantly.
 - `quantize.js` — color normalizer: per-channel binarize + exclusion gate (ISOLATED world — chrome.storage is undefined in MAIN)
 - `main.js` — matchMedia patch (world MAIN): JS color-scheme sniffing also sees dark
 - `popup.html` / `popup.js` — exclude-site toggle
-- `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline)
+- `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline); tools row built from `tools.json`
+- `tools.json` + `tools/` — local tools launcher manifest + embedded copies (source: `~/Aria-Projects/`, copies shipped on version bump)
 
 ## Palette
 

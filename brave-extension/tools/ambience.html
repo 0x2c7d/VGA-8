@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ambience</title>
+<!-- ambience theme — VGA-8 standard: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #000000;
+    color: #FFFFFF;
+    font-family: "Ubuntu Mono", "JetBrains Mono", monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    cursor: default;
+    overflow: hidden;
+  }
+  #label {
+    position: fixed; top: 0.6em; left: 0.8em;
+    color: #FF00FF; font-size: 0.85rem; letter-spacing: 0.15em;
+  }
+  #space {
+    font-size: 9vmin; line-height: 1.1;
+    color: #00FFFF;               /* in motion = cyan */
+    letter-spacing: 0.12em;
+    text-align: center;
+  }
+  #readout {
+    margin-top: 2.2em;
+    font-size: 2.6vmin;
+    color: #FFFFFF;
+    letter-spacing: 0.2em;
+  }
+  #hints {
+    position: fixed; bottom: 0.8em;
+    color: #FFFFFF; font-size: 0.85rem; letter-spacing: 0.08em;
+  }
+  #overlay {
+    position: fixed; inset: 0;
+    background: #000000;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 1.6em;
+    z-index: 10;
+  }
+  #overlay h1 {
+    font-size: 8vmin; font-weight: normal;
+    color: #FFFFFF; letter-spacing: 0.3em;
+  }
+  #overlay p {
+    font-size: 2.2vmin; color: #00FFFF; letter-spacing: 0.25em;
+  }
+  #overlay .go {
+    font-size: 2.2vmin; color: #FFFF00; letter-spacing: 0.2em;
+    margin-top: 2em;
+    animation: pulse 2.4s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .hidden { display: none !important; }
+  #space.flash { color: #FFFF00; }  /* attention on space change */
+</style>
+</head>
+<body>
+  <div id="label">VGA-8 // AMBIENCE</div>
+  <div id="space">—</div>
+  <div id="readout">RT60 ?.?s · LVL ??%</div>
+  <div id="hints">1-9 SPACE &middot; &uarr;&darr; LEVEL &middot; ENTER ON</div>
+
+  <div id="overlay">
+    <h1>AMBIENCE</h1>
+    <p>PROCEDURAL ACOUSTIC SIMULATOR</p>
+    <div class="go">PRESS ENTER</div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ================= core state =================
+  let ctx = null;            // AudioContext, created on first Enter
+  let master, comp, conv;    // master gain -> compressor -> destination
+  let buses = {};            // source buses: {hvac:{out,level}, ...}
+  let irCache = {};          // preset index -> generated IR buffer
+  let presetIdx = 0;
+  let level = 0.8;           // master level 0.10 .. 1.40
+  let running = false;
+  let schedulers = [];
+
+  const spaceEl = document.getElementById('space');
+  const readoutEl = document.getElementById('readout');
+  const overlayEl = document.getElementById('overlay');
+
+  // ================= presets =================
+  // rt60: reverberation time (s) · bright: high-freq retention of the room
+  // levels: per-source loudness 0..1 · pa: announcement frequency scale
+  const PRESETS = [
+    { name: 'NIGHT OFFICE',     rt60: 1.4, bright: 0.60, hvac: 0.70, machinery: 0.15, electrical: 0.45, pa: 0.25, events: 0.35 },
+    { name: 'SERVER ROOM',      rt60: 1.8, bright: 0.50, hvac: 0.95, machinery: 0.40, electrical: 0.60, pa: 0.15, events: 0.25 },
+    { name: 'PARKING GARAGE',   rt60: 4.2, bright: 0.35, hvac: 0.45, machinery: 0.80, electrical: 0.70, pa: 0.50, events: 0.50 },
+    { name: 'MALL ATRIUM',      rt60: 3.6, bright: 0.55, hvac: 0.60, machinery: 0.20, electrical: 0.35, pa: 0.80, events: 0.40 },
+    { name: 'SUBWAY UNDERPASS', rt60: 5.0, bright: 0.30, hvac: 0.50, machinery: 0.60, electrical: 0.65, pa: 0.90, events: 0.55 },
+    { name: 'SCHOOL HALLWAY',   rt60: 3.0, bright: 0.45, hvac: 0.55, machinery: 0.10, electrical: 0.60, pa: 0.55, events: 0.45 },
+    { name: 'INDUSTRIAL HALL',  rt60: 5.5, bright: 0.30, hvac: 0.50, machinery: 1.00, electrical: 0.80, pa: 0.35, events: 0.60 },
+    { name: 'MUSEUM GALLERY',   rt60: 2.4, bright: 0.55, hvac: 0.40, machinery: 0.08, electrical: 0.30, pa: 0.30, events: 0.30 },
+    { name: 'THE BACKROOMS',    rt60: 2.4, bright: 0.45, hvac: 0.55, machinery: 0.25, electrical: 1.00, pa: 0.15, events: 0.20 },
+  ];
+
+  // ================= noise buffers =================
+  // Different loop lengths so layered loops never sync into a pattern.
+  function fillWhite(d) { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+
+  function fillPink(d) { // Paul Kellet's economy pink filter
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for (let i = 0; i < d.length; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886*b0 + w*0.0555179; b1 = 0.99332*b1 + w*0.0750759;
+      b2 = 0.96900*b2 + w*0.1538520; b3 = 0.86650*b3 + w*0.3104856;
+      b4 = 0.55000*b4 + w*0.5329522; b5 = -0.7616*b5 - w*0.0168980;
+      d[i] = (b0+b1+b2+b3+b4+b5+b6+w*0.5362) * 0.11;
+      b6 = w * 0.11592;
+    }
+  }
+
+  function fillBrown(d) { // leaky integrator of white noise
+    let last = 0;
+    for (let i = 0; i < d.length; i++) {
+      const w = Math.random() * 2 - 1;
+      last = (last + 0.02 * w) / 1.99;
+      d[i] = Math.max(-1, Math.min(1, last * 3.5));
+    }
+  }
+
+  const noiseCache = {};
+  function noise(kind, seconds) {
+    const key = kind + seconds;
+    if (noiseCache[key]) return noiseCache[key];
+    const len = Math.floor(seconds * ctx.sampleRate);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    if (kind === 'pink') fillPink(d);
+    else if (kind === 'brown') fillBrown(d);
+    else fillWhite(d);
+    noiseCache[key] = buf;
+    return buf;
+  }
+
+  // ================= procedural impulse response =================
+  // Exponential decay noise + early reflections + frequency-dependent
+  // damping (bright rooms keep highs longer, dead rooms go dark fast).
+  function makeIR(rt60, bright) {
+    const sr = ctx.sampleRate;
+    const pre = Math.floor(0.045 * sr);              // 45 ms pre-delay — distance reads as space
+    const len = pre + Math.floor(rt60 * sr) + 1;
+    const buf = ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let y = 0;
+      for (let i = 0; i < len; i++) {
+        const t = (i - pre) / sr;
+        if (t < 0) { d[i] = 0; continue; }
+        const env = Math.exp(-6.9 * t / rt60);       // -60 dB at t = rt60
+        const fc = 900 + bright * 8100 * Math.exp(-1.8 * t); // damping
+        const a = Math.exp(-2 * Math.PI * fc / sr);
+        const x = (Math.random() * 2 - 1) * env;
+        y += a * (x - y);                            // one-pole lowpass
+        d[i] = y;
+      }
+      // early reflections: discrete taps, first 50 ms, decaying
+      for (let k = 0; k < 14; k++) {
+        const pos = pre + Math.floor(Math.random() * 0.05 * sr);
+        const amp = (0.9 - k * 0.055) * (Math.random() < 0.5 ? -1 : 1);
+        d[pos] += amp * 0.5;
+      }
+    }
+    return buf;
+  }
+
+  function getIR(idx) {
+    if (!irCache[idx]) {
+      const p = PRESETS[idx];
+      irCache[idx] = makeIR(p.rt60, p.bright);
+    }
+    return irCache[idx];
+  }
+
+  // ================= graph helpers =================
+  function srcLoop(kind, seconds) {
+    const s = ctx.createBufferSource();
+    s.buffer = noise(kind, seconds);
+    s.loop = true;
+    s.start();
+    return s;
+  }
+
+  function filter(type, freq, q, gain) {
+    const f = ctx.createBiquadFilter();
+    f.type = type; f.frequency.value = freq;
+    if (q !== undefined) f.Q.value = q;
+    if (gain !== undefined) f.gain.value = gain;
+    return f;
+  }
+
+  function lfo(freq, depth, param, base) {
+    const o = ctx.createOscillator();
+    o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.value = depth;
+    o.connect(g); g.connect(param);
+    o.start();
+    if (base !== undefined) param.value = base;
+    return o;
+  }
+
+  // per-source bus: out(gain) -> panner -> {dry -> master, wet -> convolver}
+  function makeBus(pan, wet, dry) {
+    const out = ctx.createGain();
+    const p = ctx.createStereoPanner();
+    p.pan.value = pan;
+    const d = ctx.createGain(); d.gain.value = dry;
+    const w = ctx.createGain(); w.gain.value = wet;
+    out.connect(p);
+    p.connect(d); d.connect(master);
+    p.connect(w); w.connect(conv);
+    return { out, panner: p, wetGain: w, dryGain: d };
+  }
+
+  // ================= sources =================
+  // All continuous. Levels come from preset via buses[name].level.
+
+  function buildHVAC() {
+    const bus = makeBus(0.05, 0.50, 0.75);
+    // air flow: pink noise, lowpassed, slow breathing
+    const air = srcLoop('pink', 9.7);
+    const airLp = filter('lowpass', 500, 0.7);
+    const airG = ctx.createGain(); airG.gain.value = 0.5;
+    air.connect(airLp); airLp.connect(airG); airG.connect(bus.out);
+    lfo(0.07, 0.14, airG.gain, 0.5);
+    // duct rumble
+    const rum = srcLoop('brown', 13.1);
+    const rumLp = filter('lowpass', 90);
+    const rumG = ctx.createGain(); rumG.gain.value = 0.55;
+    rum.connect(rumLp); rumLp.connect(rumG); rumG.connect(bus.out);
+    // very slow pan drift — the space feels alive
+    lfo(0.02, 0.12, bus.panner.pan, 0.05);
+    return bus;
+  }
+
+  function buildMachinery() {
+    const bus = makeBus(-0.4, 0.70, 0.55);
+    // motor hum pair (beating between 47 and 50.3 Hz — amplitude, not melody)
+    const humG = ctx.createGain(); humG.gain.value = 0.22;
+    [47, 50.3].forEach((f) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = f;
+      o.connect(humG); o.start();
+    });
+    // harmonic stack
+    const h2 = ctx.createOscillator(); h2.frequency.value = 94;
+    const h2g = ctx.createGain(); h2g.gain.value = 0.06;
+    h2.connect(h2g); h2g.connect(humG); h2.start();
+    // mechanical churn: pink through bandpass, AM at ~7 Hz
+    const churn = srcLoop('pink', 11.3);
+    const churnBp = filter('bandpass', 130, 1.1);
+    const churnG = ctx.createGain(); churnG.gain.value = 0.35;
+    churn.connect(churnBp); churnBp.connect(churnG);
+    lfo(0.22, 0.22, churnG.gain, 0.35);   // slow swell (cycle drift)
+    const amG = ctx.createGain(); amG.gain.value = 0.75;
+    lfo(7.3, 0.35, amG.gain, 0.75);       // 7 Hz mechanical wobble
+    churnG.connect(amG);
+    humG.connect(bus.out); amG.connect(bus.out);
+    return bus;
+  }
+
+  // One electrical voice: 50 Hz mains stack + fluorescent buzz, shaped by
+  // a lowpass + level. Same timbre reused at several distances — the hum is
+  // never one machine, it's the whole building.
+  function elecVoice(dest, lpFreq, scale) {
+    const lp = filter('lowpass', lpFreq);
+    const g = ctx.createGain(); g.gain.value = scale;
+    lp.connect(g); g.connect(dest);
+    // Chilean mains: 50 Hz. Harmonic stack of a badly filtered transformer.
+    [[50, 0.10], [150, 0.045], [250, 0.02]].forEach(([f, gv]) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = f;
+      const og = ctx.createGain(); og.gain.value = gv;
+      o.connect(og); og.connect(lp); o.start();
+    });
+    // fluorescent buzz: 100 Hz saw through a tight band, faint flicker
+    const buzz = ctx.createOscillator();
+    buzz.type = 'sawtooth'; buzz.frequency.value = 100;
+    const buzzBp = filter('bandpass', 800, 2.2);
+    const buzzG = ctx.createGain(); buzzG.gain.value = 0.05;
+    buzz.connect(buzzBp); buzzBp.connect(buzzG); buzzG.connect(lp);
+    buzz.start();
+    lfo(0.9, 0.012, buzzG.gain, 0.05);
+    return g;
+  }
+
+  let elecTiers = []; // distance copies of the hum, scaled by preset level
+
+  function buildElectrical() {
+    const near = makeBus(0.35, 0.35, 0.85);
+    elecVoice(near.out, 9000, 1.0);
+    const mid = makeBus(-0.45, 0.65, 0.55);
+    elecVoice(mid.out, 2400, 0.55);
+    const far = makeBus(0.10, 0.92, 0.25);
+    elecVoice(far.out, 900, 0.40);
+    elecTiers = [{ bus: mid, f: 0.55 }, { bus: far, f: 0.40 }];
+    // crackles: scheduled short arcs (near tier only)
+    near.crackle = () => {
+      const dur = 0.002 + Math.random() * 0.012;
+      const b = ctx.createBufferSource();
+      b.buffer = noise('white', 0.05);
+      const hp = filter('highpass', 2500);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.12 + Math.random() * 0.2, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      b.connect(hp); hp.connect(g); g.connect(near.out);
+      b.start(); b.stop(ctx.currentTime + dur + 0.01);
+    };
+    return near;
+  }
+
+  // ================= scheduled events =================
+
+  // Distant PA: announcement squawk + relay click only — no voice, no murmur.
+  function paEvent() {
+    const bus = makeBus((Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.45), 0.95, 0.12);
+    const t0 = ctx.currentTime + 0.05;
+    const sq = ctx.createBufferSource();
+    sq.buffer = noise('white', 0.05);
+    const sqBp = filter('bandpass', 1200, 4);
+    const sqG = ctx.createGain();
+    sqG.gain.setValueAtTime(0.12, t0);
+    sqG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.02);
+    sq.connect(sqBp); sqBp.connect(sqG); sqG.connect(bus.out);
+    sq.start(t0); sq.stop(t0 + 0.03);
+    setTimeout(() => { try { bus.out.disconnect(); } catch (e) {} }, 1200);
+  }
+
+  // ---- distance chain: same timbre, different place in the building ----
+  // d ∈ [0,1] → propagation delay (up to ~290 m), darker lowpass, quieter,
+  // wetter. The single mechanism behind every "somewhere out there" sound.
+  function distChain(d) {
+    const bus = makeBus((Math.random() < 0.5 ? -1 : 1) * (0.2 + Math.random() * 0.7), 0.25 + 0.7 * d, 0.9 - 0.65 * d);
+    const dl = ctx.createDelay(1.0);
+    dl.delayTime.value = d * 0.85;
+    const lp = filter('lowpass', 8000 * Math.exp(-3.2 * d) + 450);
+    const g = ctx.createGain();
+    g.gain.value = 1 / (1 + 3.2 * d);
+    dl.connect(lp); lp.connect(g); g.connect(bus.out);
+    return { input: dl, bus };
+  }
+
+  // Distant structural thud: low sine drop + filtered noise transient.
+  function thudEvent() {
+    const d = Math.random();
+    const { input, bus } = distChain(d);
+    const t0 = ctx.currentTime + 0.02;
+    const o = ctx.createOscillator();
+    o.frequency.setValueAtTime(50 + Math.random() * 20, t0);
+    o.frequency.exponentialRampToValueAtTime(40, t0 + 0.25);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.35 + Math.random() * 0.25, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.3 + Math.random() * 0.3);
+    o.connect(g); g.connect(input); o.start(t0); o.stop(t0 + 0.8);
+    const n = ctx.createBufferSource();
+    n.buffer = noise('white', 0.06);
+    const lp = filter('lowpass', 300);
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.2, t0);
+    ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
+    n.connect(lp); lp.connect(ng); ng.connect(input);
+    n.start(t0); n.stop(t0 + 0.1);
+    setTimeout(() => { try { bus.out.disconnect(); } catch (e) {} }, 1500 + d * 850);
+  }
+
+  // ---- the distance palette: one timbre, thrown to random distances ----
+
+  // Relay / breaker snap — the electrical click.
+  function elecClick(d) {
+    const { input, bus } = distChain(d);
+    const t0 = ctx.currentTime + 0.02;
+    const b = ctx.createBufferSource();
+    b.buffer = noise('white', 0.03);
+    const bp = filter('bandpass', 1800 + Math.random() * 1200, 3);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.5, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.015 + Math.random() * 0.02);
+    b.connect(bp); bp.connect(g); g.connect(input);
+    b.start(t0); b.stop(t0 + 0.06);
+    setTimeout(() => { try { bus.out.disconnect(); } catch (e) {} }, 1500 + d * 850);
+  }
+
+  // Fluorescent strike: 100 Hz buzz swelling with flicker, somewhere down a corridor.
+  function buzzStrike(d) {
+    const { input, bus } = distChain(d);
+    const t0 = ctx.currentTime + 0.02;
+    const len = 0.4 + Math.random() * 1.2;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth'; o.frequency.value = 100;
+    const bp = filter('bandpass', 700 + Math.random() * 500, 2.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    let t = t0;
+    const n = Math.floor(len * 14);
+    for (let i = 0; i < n; i++) {
+      g.gain.linearRampToValueAtTime(0.1 + Math.random() * 0.3, t + 0.02);
+      t += 0.03 + Math.random() * 0.05;
+      g.gain.linearRampToValueAtTime(0.02 + Math.random() * 0.06, t);
+    }
+    g.gain.linearRampToValueAtTime(0.0001, t0 + len + 0.1);
+    o.connect(bp); bp.connect(g); g.connect(input);
+    o.start(t0); o.stop(t0 + len + 0.2);
+    setTimeout(() => { try { bus.out.disconnect(); } catch (e) {} }, (len + 1.5) * 1000);
+  }
+
+  // Machinery clank through the building — metal hitting metal, far away.
+  function clank(d) {
+    const { input, bus } = distChain(d);
+    const t0 = ctx.currentTime + 0.02;
+    const b = ctx.createBufferSource();
+    b.buffer = noise('white', 0.08);
+    const bp = filter('bandpass', 250 + Math.random() * 500, 1.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.4 + Math.random() * 0.3, t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15 + Math.random() * 0.25);
+    b.connect(bp); bp.connect(g); g.connect(input);
+    b.start(t0); b.stop(t0 + 0.5);
+    setTimeout(() => { try { bus.out.disconnect(); } catch (e) {} }, 1500 + d * 850);
+  }
+
+  // Pressure whoosh: air movement through the building, slow swell.
+  function whooshEvent() {
+    const d = 0.2 + Math.random() * 0.6;
+    const { input, bus } = distChain(d);
+    const t0 = ctx.currentTime + 0.05;
+    const len = 3 + Math.random() * 3;
+    const s = ctx.createBufferSource();
+    s.buffer = noise('pink', 9.7);
+    const lp = filter('lowpass', 250);
+    lp.frequency.setValueAtTime(200, t0);
+    lp.frequency.linearRampToValueAtTime(700 + Math.random() * 400, t0 + len * 0.5);
+    lp.frequency.linearRampToValueAtTime(250, t0 + len);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.18, t0 + len * 0.5);
+    g.gain.linearRampToValueAtTime(0.0001, t0 + len);
+    s.connect(lp); lp.connect(g); g.connect(input);
+    s.start(t0); s.stop(t0 + len + 0.1);
+    setTimeout(() => { try { bus.out.disconnect(); } catch (e) {} }, (len + 1.5) * 1000 + d * 850);
+  }
+
+  // ================= scheduler =================
+  function every(range, fn) {
+    const wait = () => {
+      const [lo, hi] = range();
+      return (lo + Math.random() * (hi - lo)) * 1000;
+    };
+    const tick = () => {
+      if (running) fn();
+      schedulers.push(setTimeout(tick, wait()));
+    };
+    schedulers.push(setTimeout(tick, wait()));
+  }
+
+  function startSchedulers() {
+    // event frequency scales with the active preset
+    const paK = () => 1.3 - PRESETS[presetIdx].pa;
+    const evK = () => 1.2 - PRESETS[presetIdx].events;
+    every(() => [18 * paK(), 70 * paK()], paEvent);    // distant PA announcements
+    every(() => [40 * evK(), 160 * evK()], thudEvent); // structural thuds
+    every(() => [90 * evK(), 280 * evK()], whooshEvent); // air pressure
+    every(() => [4, 22], () => {                       // electrical crackles
+      buses.electrical.crackle();
+      if (Math.random() < 0.25) setTimeout(() => buses.electrical.crackle(), 120 + Math.random() * 300);
+    });
+    // the distance palette: same sounds, thrown to random distances
+    every(() => [7, 30], () => {
+      const d = Math.pow(Math.random(), 0.65);         // biased far
+      const pick = Math.random();
+      if (pick < 0.45) elecClick(d);
+      else if (pick < 0.80) buzzStrike(d);
+      else clank(d);
+    });
+  }
+
+  // ================= lifecycle =================
+  function init() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.ratio.value = 4;
+    comp.connect(ctx.destination);
+    master = ctx.createGain();
+    master.gain.value = level;
+    master.connect(comp);
+    conv = ctx.createConvolver();
+    conv.buffer = getIR(presetIdx);
+    conv.connect(master);
+    // build continuous sources
+    buses.hvac = buildHVAC();
+    buses.machinery = buildMachinery();
+    buses.electrical = buildElectrical();
+    applyPreset(presetIdx, true);
+    startSchedulers();
+    running = true;
+  }
+
+  function applyPreset(idx, instant) {
+    presetIdx = idx;
+    const p = PRESETS[idx];
+    const swap = () => {
+      conv.buffer = getIR(idx);
+      ['hvac', 'machinery', 'electrical'].forEach((k) => {
+        buses[k].out.gain.setTargetAtTime(p[k], ctx.currentTime, 0.15);
+      });
+      elecTiers.forEach((t) => t.bus.out.gain.setTargetAtTime(p.electrical * t.f, ctx.currentTime, 0.15));
+    };
+    if (instant) { swap(); }
+    else {
+      // 250 ms master dip while the room's IR swaps
+      master.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
+      setTimeout(() => {
+        swap();
+        master.gain.setTargetAtTime(level, ctx.currentTime, 0.08);
+      }, 260);
+    }
+    spaceEl.textContent = p.name;
+    spaceEl.classList.add('flash');
+    setTimeout(() => spaceEl.classList.remove('flash'), 350);
+    updateReadout();
+  }
+
+  function setLevel(v) {
+    level = Math.max(0.10, Math.min(1.40, v));
+    if (master) master.gain.setTargetAtTime(level, ctx.currentTime, 0.05);
+    updateReadout();
+  }
+
+  function updateReadout() {
+    const p = PRESETS[presetIdx];
+    readoutEl.textContent = `RT60 ${p.rt60.toFixed(1)}s · LVL ${Math.round(level * 100)}%`;
+    document.title = `${p.name.toLowerCase()} — ambience`;
+  }
+
+  // ================= input =================
+  document.addEventListener('keydown', (e) => {
+    if (!running) {
+      if (e.key === 'Enter') {
+        init();
+        overlayEl.classList.add('hidden');
+        updateReadout();
+      }
+      return;
+    }
+    if (/^[1-9]$/.test(e.key)) {
+      applyPreset(parseInt(e.key, 10) - 1, false);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setLevel(level + 0.05);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setLevel(level - 0.05);
+    }
+  });
+
+  updateReadout();
+})();
+</script>
+</body>
+</html>

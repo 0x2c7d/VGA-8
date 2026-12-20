@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VGA-8",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "VGA-8 standard: per-channel binary color normalization, square corners, monospace, black field. Web content + New Tab. Per-site normalization exclusion.",
   "permissions": [
     "storage"

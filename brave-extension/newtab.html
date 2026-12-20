@@ -50,6 +50,17 @@
   }
   #q:focus { border-color: #00FF00; }
   #q::placeholder { color: #FFFFFF; opacity: 0.5; }
+  #tools { margin-top: 2.5vmin; display: flex; gap: 1.5vmin; }
+  .tool {
+    border: 1px solid #FFFFFF;
+    color: #FFFFFF;
+    background: #000000;
+    padding: 0.7em 1.4em;
+    font-size: 1.3vmin;
+    letter-spacing: 0.2em;
+    text-decoration: none;
+  }
+  .tool:hover { background: #FFFFFF; color: #000000; }
   #hint {
     margin-top: 2.5vmin;
     font-size: 1vmin; letter-spacing: 0.3em;
@@ -64,6 +75,7 @@
   <form id="search" action="https://duckduckgo.com/" method="get">
     <input id="q" name="q" type="text" placeholder="search the web" autocomplete="off" autofocus>
   </form>
+  <div id="tools"></div>
   <div id="hint">type anywhere &middot; enter to search</div>
 <script src="newtab.js"></script>
 </body>

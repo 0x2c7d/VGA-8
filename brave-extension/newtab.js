@@ -1,7 +1,7 @@
 // newtab.js theme — VGA-8 standard
 // 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
 //
-// VGA-8 New Tab — clock + search.
+// VGA-8 New Tab — clock + search + tools row (tools.json manifest).
 // External file: MV3 extension pages have CSP script-src 'self'.
 const timeEl = document.getElementById('time');
 const dateEl = document.getElementById('date');
@@ -22,3 +22,20 @@ document.addEventListener('keydown', (e) => {
   if (e.key.length === 1 && document.activeElement !== q) q.focus();
 });
 q.focus();
+
+// tools row — one button per entry in tools.json (add tool = drop file + line)
+fetch('tools.json')
+  .then((r) => r.json())
+  .then((tools) => {
+    const row = document.getElementById('tools');
+    for (const t of tools) {
+      const a = document.createElement('a');
+      a.className = 'tool';
+      a.href = t.file;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = t.name;
+      row.appendChild(a);
+    }
+  })
+  .catch(() => {}); // no manifest → no row, page still works

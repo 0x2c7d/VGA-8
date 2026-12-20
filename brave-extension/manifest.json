@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VGA-8",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "VGA-8 standard theme: square corners, monospace, black-on-white-standard palette. Web content + New Tab.",
   "host_permissions": [
     "<all_urls>"
@@ -15,7 +15,8 @@
         "vga8.css"
       ],
       "js": [
-        "main.js"
+        "main.js",
+        "quantize.js"
       ],
       "world": "MAIN",
       "run_at": "document_start",

@@ -28,14 +28,15 @@ html, body {
   box-shadow: none !important;
   text-shadow: none !important;
   background-image: none !important;
-  border-color: #FFFFFF !important;
   font-family: monospace !important; /* fontconfig alias, same as foot */
   caret-color: #FFFFFF !important;
 }
 
-/* ── text ────────────────────────────────────────────────────────── */
-* { color: #FFFFFF !important; }
-
+/* ── text ────────────────────────────────────────────────────────── *
+ * Text/border color is NOT forced here anymore: quantize.js snaps each
+ * element's computed color to the nearest of the 7 standards. Blanket
+ * !important rules would poison that read (everything computes white).
+ * html/body white above = pre-JS fallback; links keep their standards. */
 a           { color: #00FFFF !important; }
 a:visited   { color: #FF00FF !important; }
 
@@ -45,8 +46,7 @@ a:visited   { color: #FF00FF !important; }
 /* ── form controls ───────────────────────────────────────────────── */
 input, textarea, select, button {
   background: #000000 !important;
-  color: #FFFFFF !important;
-  border: 1px solid #FFFFFF !important;
+  border-width: 1px !important; /* color: quantize.js snaps it */
 }
 
 :where(input, textarea, select, button, a):focus-visible {

@@ -34,10 +34,13 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - **verify.sh latent bug fixed**: the SGR scanner's `16..231` fallback branch treated bare attribute codes as 256-cube colors — `39` (default-fg) resolved to fake (0,153,255), `22` (normal intensity) to (0,51,0). Cube colors only exist after a `38`/`48` introducer; fallback deleted entirely. chawan exposed both; btop/micro never emitted bare attrs in range.
 - **Black surface forced** (K asked "should background be black?"): pages without explicit bg are already black (terminal default); dark-scheme sites serve their own palettes; the exception is hard-coded light sites → user style forces `* { background: #000 !important }` + `* { color: #fff !important }`, cyan links win on specificity (`a[href]` beats `*`). Same move as zathura recolor. Link hints keep magenta channel (black on magenta).
 
-## Brave extension (`brave-extension/`) — added 2026-12-19
+## Brave extension (`brave-extension/`) — added 2026-12-19, quantizer 2026-12-20
 - VGA-8 theme for web content + New Tab. MV3, load-unpacked from this dir.
-- Files: `manifest.json`, `vga8.css`, `main.js`, `newtab.html`, `newtab.js`.
-- Approach: **structural, not per-site** — square corners, flat (no shadows/gradients), monospace via fontconfig alias (same resolution as foot), black bg/white text, cyan links / magenta visited, green focus rings, white borders, square scrollbars. Icon-font classes get a glyph-font exception list. Plus NTP override: clock/date + DDG search, type-anywhere-to-focus.
+- Files: `manifest.json`, `vga8.css`, `quantize.js`, `main.js`, `newtab.html`, `newtab.js`.
+- Approach: **structural, not per-site** — square corners, flat (no shadows/gradients), monospace via fontconfig alias (same resolution as foot), black bg, cyan links / magenta visited, green focus rings, square scrollbars. Icon-font classes get a glyph-font exception list. Plus NTP override: clock/date + DDG search, type-anywhere-to-focus.
+- **Quantizer (v0.3.0, K's design):** text/borders/SVG fill+stroke snap to nearest of the **7 non-black** standards, per-channel RGB distance (sum of squared channel deltas); backgrounds always forced black. Black excluded from candidates = contrast guard for free (near-black text always lands on a full-brightness color). `snapCache` Map color→color = pure-function cache; nearest-math once per distinct color, new nodes only read+write. MutationObserver (rAF-batched, WeakSet-deduped) for SPA nodes. Reads batched before writes.
+- **Quantizer gotcha:** blanket `* { color/border-color: #fff !important }` in vga8.css **poisons the computed read** (everything computes white → quantizer becomes a no-op). Removed those rules in v0.3.0; html/body keep white as pre-JS fallback, links keep their standard rules (snap to themselves).
+- Verified headless (Brave Origin 159, CDP port 9223): #ff6600→red, black-on-white card → black bg + red text (tie red/green/blue → palette order), #808080→white (white d²=48387 < red 48897 — grays genuinely prefer white), #0044cc border→blue, #cc0066 SVG fill→red, #0a0a0a→red, magenta stays magenta, dynamic append → snapped. matchMedia patch + monospace regression-clean.
 - `main.js` patches `matchMedia` (world MAIN) so JS color-scheme sniffing also sees dark.
 - **Install:** `brave://extensions` → developer mode → Load unpacked → this folder.
 - Gotchas learned (2026-12-19, Brave Origin 159 / Chromium 159.0.8154.59):
@@ -48,7 +51,8 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - Verified headless: probe page → bg rgb(0,0,0), color white, font monospace, color-scheme dark, matchMedia patched; NTP → override active, clock ticking, search focused.
 
 ## Open threads
-None hard. Next touch = whatever K wants themed/configured next.
+- `brave-extension.crx` + `.pem` at project root (packed via pack-extension); crx was packed 2026-12-20 00:34, re-pack after new commits. Uncommitted newtab.html cap fix folded into quantizer commit.
+- Known limits (accepted): canvas/images not quantized (CSS can't reach pixels); shadow-DOM not crossed by MutationObserver; gradient parsing skipped (bg gradients die via `background-image:none` anyway).
 
 ## History notes
 Stale old path `~/K-workspace/Projects/VGA-8/` — dead, don't use.

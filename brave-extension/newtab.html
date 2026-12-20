@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>new tab — vga-8</title>
+<!-- VGA-8 standard: 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF -->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0; }
+  html, body { height: 100%; }
+  body {
+    background: #000000;
+    color: #FFFFFF;
+    font-family: monospace; /* fontconfig alias — same as foot */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    cursor: default;
+    overflow: hidden;
+  }
+  #label {
+    position: fixed; top: 0.6em; left: 0.8em;
+    color: #FF00FF; font-size: 0.85rem; letter-spacing: 0.15em;
+  }
+  #time {
+    font-size: 18vmin; line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.05em;
+    color: #FFFFFF;
+  }
+  #date {
+    font-size: 2.2vmin; letter-spacing: 0.4em;
+    color: #00FFFF;
+    margin-top: 1.2em;
+  }
+  #search { margin-top: 4vmin; width: 46vmin; }
+  #q {
+    width: 100%;
+    background: #000000;
+    color: #FFFFFF;
+    border: 1px solid #FFFFFF;
+    font-family: monospace;
+    font-size: 1.6vmin;
+    letter-spacing: 0.08em;
+    padding: 0.8em 1em;
+    caret-color: #FFFFFF;
+    outline: none;
+  }
+  #q:focus { border-color: #00FF00; }
+  #q::placeholder { color: #FFFFFF; opacity: 0.5; }
+  #hint {
+    margin-top: 2.5vmin;
+    font-size: 1vmin; letter-spacing: 0.3em;
+    color: #FFFFFF; opacity: 0.4;
+  }
+</style>
+</head>
+<body>
+  <div id="label">vga-8 — new tab</div>
+  <div id="time">--:--</div>
+  <div id="date">&nbsp;</div>
+  <form id="search" action="https://duckduckgo.com/" method="get">
+    <input id="q" name="q" type="text" placeholder="search the web" autocomplete="off" autofocus>
+  </form>
+  <div id="hint">type anywhere &middot; enter to search</div>
+<script src="newtab.js"></script>
+</body>
+</html>

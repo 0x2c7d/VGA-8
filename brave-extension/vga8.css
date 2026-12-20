@@ -1,0 +1,76 @@
+/* VGA-8 — structural theme for Chromium-based browsers.
+ *
+ * Standard: black field, white text, six pure hues as accents.
+ *          Square corners, flat surfaces, monospace everything.
+ * Palette: #000000 #FFFFFF #FF0000 #00FF00 #0000FF #FFFF00 #00FFFF #FF00FF
+ *
+ * Approach: structural, not per-site. Sites keep their layout; the theme
+ * normalizes geometry (radius/shadow/gradient), typography, and color.
+ */
+
+:root {
+  color-scheme: dark !important;
+}
+
+html {
+  color-scheme: dark !important;
+  background: #000000 !important;
+}
+
+html, body {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+}
+
+/* ── structure: square, flat, monospace ─────────────────────────── */
+* {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  background-image: none !important;
+  border-color: #FFFFFF !important;
+  font-family: monospace !important; /* fontconfig alias, same as foot */
+  caret-color: #FFFFFF !important;
+}
+
+/* ── text ────────────────────────────────────────────────────────── */
+* { color: #FFFFFF !important; }
+
+a           { color: #00FFFF !important; }
+a:visited   { color: #FF00FF !important; }
+
+::placeholder { color: #FFFFFF !important; opacity: 0.5 !important; }
+::selection   { background: #00FFFF !important; color: #000000 !important; }
+
+/* ── form controls ───────────────────────────────────────────────── */
+input, textarea, select, button {
+  background: #000000 !important;
+  color: #FFFFFF !important;
+  border: 1px solid #FFFFFF !important;
+}
+
+:where(input, textarea, select, button, a):focus-visible {
+  outline: 1px solid #00FF00 !important;
+  outline-offset: -1px;
+}
+
+/* ── scrollbars ──────────────────────────────────────────────────── */
+::-webkit-scrollbar        { width: 12px; height: 12px; background: #000000 !important; }
+::-webkit-scrollbar-thumb  { background: #FFFFFF !important; border: 2px solid #000000 !important; }
+::-webkit-scrollbar-corner { background: #000000 !important; }
+
+/* ── icon-font exceptions ────────────────────────────────────────── *
+ * Known icon libraries keep their glyph font instead of going tofu.
+ * (SVG icons are unaffected — font-family doesn't touch them.)      */
+.material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
+.material-symbols-rounded, .material-symbols-outlined, .material-symbols-sharp,
+.fa, .fas, .far, .fab, .fa-solid, .fa-regular, .fa-brands,
+.bi, .bootstrap-icons,
+.gi, .gg, .oi,
+[class^="ri-"], [class*=" ri-"],
+[class^="oi-"], [class*=" oi-"],
+[class$="-icon"], [class*=" -icon"] {
+  font-family: -apple-system, "Material Icons", "Material Symbols Rounded",
+               "Font Awesome 6 Free", "Font Awesome 6 Brands",
+               "Bootstrap Icons", "RemixIcon", monospace !important;
+}

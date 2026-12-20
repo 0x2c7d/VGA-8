@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "VGA-8",
+  "version": "0.2.0",
+  "description": "VGA-8 standard theme: square corners, monospace, black-on-white-standard palette. Web content + New Tab.",
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "css": [
+        "vga8.css"
+      ],
+      "js": [
+        "main.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true,
+      "match_origin_as_fallback": true
+    }
+  ],
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  }
+}

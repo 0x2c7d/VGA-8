@@ -3,6 +3,9 @@
 // You will have to remove "/-" and edit it before it takes effect.
 // https://github.com/YaLTeR/niri/wiki/Configuration:-Outputs
 
-// no output blocks: the machine's only output is eDP-1 (laptop panel), which niri
-// handles via fallback at scale 1.25. add a block here only for external monitors,
-// with names from `niri msg outputs`.
+// Machine's only output is eDP-1 (laptop panel). Explicit scale block so it doesn't
+// fall back to whatever niri picks. (Tried 1.5 for "everything bigger" — K reverted,
+// desktop-wide scale is too coarse; terminal font size lives in foot.ini instead.)
+output "eDP-1" {
+    scale 1.20
+}

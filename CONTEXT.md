@@ -34,6 +34,19 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - **verify.sh latent bug fixed**: the SGR scanner's `16..231` fallback branch treated bare attribute codes as 256-cube colors — `39` (default-fg) resolved to fake (0,153,255), `22` (normal intensity) to (0,51,0). Cube colors only exist after a `38`/`48` introducer; fallback deleted entirely. chawan exposed both; btop/micro never emitted bare attrs in range.
 - **Black surface forced** (K asked "should background be black?"): pages without explicit bg are already black (terminal default); dark-scheme sites serve their own palettes; the exception is hard-coded light sites → user style forces `* { background: #000 !important }` + `* { color: #fff !important }`, cyan links win on specificity (`a[href]` beats `*`). Same move as zathura recolor. Link hints keep magenta channel (black on magenta).
 
+## Brave extension (`brave-extension/`) — added 2026-12-19
+- VGA-8 theme for web content + New Tab. MV3, load-unpacked from this dir.
+- Files: `manifest.json`, `vga8.css`, `main.js`, `newtab.html`, `newtab.js`.
+- Approach: **structural, not per-site** — square corners, flat (no shadows/gradients), monospace via fontconfig alias (same resolution as foot), black bg/white text, cyan links / magenta visited, green focus rings, white borders, square scrollbars. Icon-font classes get a glyph-font exception list. Plus NTP override: clock/date + DDG search, type-anywhere-to-focus.
+- `main.js` patches `matchMedia` (world MAIN) so JS color-scheme sniffing also sees dark.
+- **Install:** `brave://extensions` → developer mode → Load unpacked → this folder.
+- Gotchas learned (2026-12-19, Brave Origin 159 / Chromium 159.0.8154.59):
+  - `chrome.userScripts` API absent in this Brave → manifest `content_scripts` instead (no SW needed, core API).
+  - content_scripts manifest keys are **`js`/`css`**, not `js_files`/`css_files` — wrong keys fail with "At least one js or css file is required" and the extension silently vanishes from the registry.
+  - MV3 extension pages CSP `script-src 'self'` → inline `<script>` in newtab.html dies silently; external `newtab.js`.
+  - Headless test rig: `--headless=new --load-extension=<dir> --remote-debugging-port=9222` + CDP eval; **multiple instances on 9222 = ghost results** (old browser answers, new one fails to bind); kill by port, not `pgrep -f` (self-match, exit 143, again).
+- Verified headless: probe page → bg rgb(0,0,0), color white, font monospace, color-scheme dark, matchMedia patched; NTP → override active, clock ticking, search focused.
+
 ## Open threads
 None hard. Next touch = whatever K wants themed/configured next.
 

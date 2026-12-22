@@ -108,7 +108,11 @@
     } else {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       tabId = tab ? tab.id : null;
-      try { host = new URL(tab.url).hostname; } catch { host = tab.url || "?"; }
+      // guard tab itself: catch{ tab.url } re-throws if tab is undefined,
+      // which kills main() before any handler is wired (dead buttons)
+      if (tab && tab.url) {
+        try { host = new URL(tab.url).hostname; } catch { host = tab.url; }
+      } else host = "?";
     }
     $("host").textContent = host;
     await refresh();

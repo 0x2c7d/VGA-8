@@ -101,7 +101,12 @@
 
   let done = new WeakSet();          // replaced on (re)start
   let started = false;               // normalization pass ran (not excluded)
-  const origins = new Map();         // el -> [[prop, oldValue, priority], ...]
+  // el -> [[prop, oldValue, priority], ...]. WeakMap, not Map: a Map pins
+  // every binned element for the page's lifetime (leak on DOM-heavy sites —
+  // detached nodes never released). touchedEls is the parallel list that
+  // gives restoreAll() its iteration order without strong refs.
+  const origins = new WeakMap();
+  let touchedEls = [];               // elements with an origins entry
 
   // read phase: one getComputedStyle per element, queue writes
   function collect(el, jobs) {
@@ -133,7 +138,7 @@
         if (el.style.getPropertyValue(p) === v &&
             el.style.getPropertyPriority(p) === "important") continue;
         let list = origins.get(el);
-        if (!list) { list = []; origins.set(el, list); }
+        if (!list) { list = []; origins.set(el, list); touchedEls.push(el); }
         list.push([p, el.style.getPropertyValue(p),
                    el.style.getPropertyPriority(p)]);
         el.style.setProperty(p, v, "important");
@@ -145,14 +150,16 @@
 
   // undo our writes: back to the exact pre-normalization inline styles
   function restoreAll() {
-    for (const [el, list] of origins) {
+    for (const el of touchedEls) {
+      const list = origins.get(el);
+      if (!list) continue;
       for (const [p, v, pri] of list) {
         if (v === "" && pri === "") el.style.removeProperty(p);
         else el.style.setProperty(p, v, pri);
       }
       list.length = 0;
     }
-    origins.clear();
+    touchedEls = [];
   }
 
   function fullPass() {

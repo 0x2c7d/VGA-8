@@ -1,0 +1,170 @@
+// v0.7.0 headless verification — CDP over node WebSocket.
+// Run:  python3 -m http.server 8081 --directory <ext>/tests
+//       brave-origin --headless=new --no-sandbox --disable-gpu \
+//         --load-extension=<ext dir> --remote-debugging-port=9223 \
+//         --user-data-dir=/tmp/vga8profile about:blank
+//       node test.mjs
+// Gotchas baked in: hidden tabs pause rAF (probe tab activated via
+// Target.activateTarget); EID computed from unpacked-dir path hash.
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+const PORT = 9223;
+const __dir = dirname(fileURLToPath(import.meta.url));
+const EXT_DIR = join(__dir, "..");
+const EID = createHash("sha256").update(EXT_DIR).digest("hex").slice(0, 32)
+  .split("").map(c => String.fromCharCode(97 + parseInt(c, 16))).join("");
+const HOST = "127.0.0.1";
+const results = [];
+function check(name, cond, detail = "") {
+  results.push({ name, pass: !!cond, detail });
+  console.log((cond ? "PASS" : "FAIL") + "  " + name + (detail ? "  [" + detail + "]" : ""));
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function list() { return (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json(); }
+async function newTab(url) {
+  const r = await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent(url)}`, { method: "PUT" });
+  return r.json();
+}
+
+class Conn {
+  constructor(wsUrl) { this.wsUrl = wsUrl; }
+  async open() {
+    this.ws = new WebSocket(this.wsUrl);
+    await new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
+    this.id = 0; this.waiters = new Map();
+    this.ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.id && this.waiters.has(m.id)) { this.waiters.get(m.id)(m); this.waiters.delete(m.id); }
+    };
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((res) => {
+      this.waiters.set(id, res);
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expr, awaitPromise = true) {
+    const m = await this.send("Runtime.evaluate", { expression: expr, awaitPromise, returnByValue: true });
+    if (m.result?.exceptionDetails) throw new Error(JSON.stringify(m.result.exceptionDetails).slice(0, 300));
+    return m.result?.result?.value;
+  }
+  close() { this.ws.close(); }
+}
+
+const main = async () => {
+  // open probe + extension page
+  const probeT = await newTab(`http://127.0.0.1:8081/probe.html`);
+  const extT = await newTab(`chrome-extension://${EID}/newtab.html`);
+  // hidden tabs pause requestAnimationFrame -> observer flush stalls.
+  // Activate the probe tab at browser level so rAF actually fires.
+  const ver = await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json();
+  const browser = new Conn(ver.webSocketDebuggerUrl); await browser.open();
+  await browser.send("Target.activateTarget", { targetId: probeT.id });
+  await browser.send("Target.activateTarget", { targetId: probeT.id });
+  await sleep(1200);
+  const probe = new Conn(probeT.webSocketDebuggerUrl); await probe.open();
+  const ext = new Conn(extT.webSocketDebuggerUrl); await ext.open();
+
+  const setSites = (obj) => ext.eval(`chrome.storage.local.set({sites: ${JSON.stringify(obj)}})`);
+  const getSites = () => ext.eval(`chrome.storage.local.get("sites")`);
+  const probeTabId = await ext.eval(`(async()=>{const ts=await chrome.tabs.query({});const t=ts.find(t=>(t.url||"").includes("127.0.0.1:8081"));return t&&t.id})()`);
+  const msg = (m) => ext.eval(`(async()=>{const t=${probeTabId};return new Promise(r=>chrome.tabs.sendMessage(t,${JSON.stringify(m)},resp=>r(chrome.runtime.lastError?{err:chrome.runtime.lastError.message}:resp)))})()`);
+
+  // ── T1: defaults — struct attr, monospace, binarized colors ──────
+  await setSites({});
+  await sleep(300);
+  check("T1 struct attr present", await probe.eval(`document.documentElement.hasAttribute("data-vga8s")`, false));
+  check("T1 body monospace", /mono/i.test(await probe.eval(`getComputedStyle(document.body).fontFamily`, false)));
+  check("T1 card binarized yellow", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 255, 0)");
+  check("T1 txt binarized white", (await probe.eval(`getComputedStyle(document.getElementById("txt")).color`, false)) === "rgb(255, 255, 255)");
+  check("T1 radius 0", (await probe.eval(`getComputedStyle(document.getElementById("card")).borderRadius`, false)) === "0px");
+
+  // ── T2: debug API ping/stats ──────────────────────────────────────
+  const ping = await msg({ type: "vga8ping" });
+  check("T2 ping ok", ping && ping.ok && ping.mode === "binning", JSON.stringify(ping));
+  check("T2 elements counted", ping?.stats?.elements > 0, "elements=" + ping?.stats?.elements);
+  check("T2 version", ping?.version === "0.7.0");
+
+  // ── T3: structure toggle ──────────────────────────────────────────
+  await setSites({ "127.0.0.1": { struct: false } });
+  await sleep(300);
+  check("T3 attr removed", !(await probe.eval(`document.documentElement.hasAttribute("data-vga8s")`, false)));
+  check("T3 font reverted serif", /georgia|serif/i.test(await probe.eval(`getComputedStyle(document.body).fontFamily`, false)) &&
+        !/mono/i.test(await probe.eval(`getComputedStyle(document.body).fontFamily`, false)));
+  check("T3 radius back 12px", (await probe.eval(`getComputedStyle(document.getElementById("card")).borderRadius`, false)) === "12px");
+  await setSites({ "127.0.0.1": { struct: true } });
+  await sleep(300);
+  check("T3 struct back on", (await probe.eval(`document.documentElement.hasAttribute("data-vga8s")`, false)) &&
+        /mono/i.test(await probe.eval(`getComputedStyle(document.body).fontFamily`, false)));
+
+  // ── T4: norm off -> restore, on -> re-bin ────────────────────────
+  await setSites({ "127.0.0.1": { norm: false } });
+  await sleep(300);
+  check("T4 mode excluded", (await msg({ type: "vga8ping" }))?.mode === "excluded");
+  check("T4 inline restored", (await probe.eval(`document.getElementById("card").style.color`, false)) === "rgb(255, 102, 0)",
+        await probe.eval(`document.getElementById("card").style.color`, false));
+  check("T4 computed orange", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 102, 0)");
+  await setSites({ "127.0.0.1": {} });
+  await sleep(400);
+  check("T4 re-included yellow", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 255, 0)");
+
+  // ── T5: freeze ────────────────────────────────────────────────────
+  await setSites({ "127.0.0.1": { freeze: true } });
+  await sleep(200);
+  check("T5 mode frozen", (await msg({ type: "vga8ping" }))?.mode === "frozen");
+  await probe.eval(`document.body.insertAdjacentHTML("beforeend",'<span id="late" style="color: rgb(128, 0, 255);">late</span>')`, false);
+  await sleep(500);
+  check("T5 late node NOT binned", (await probe.eval(`getComputedStyle(document.getElementById("late")).color`, false)) === "rgb(128, 0, 255)");
+  await setSites({ "127.0.0.1": {} });
+  await sleep(200);
+  // nudge observer: two writes in one tick — identical single write fires no mutation
+  await probe.eval(`(function(e){e.style.color="rgb(128,0,254)";e.style.color="rgb(128, 0, 255)"})(document.getElementById("late"))`, false);
+  await sleep(500);
+  check("T5 late node binned after unfreeze", (await probe.eval(`getComputedStyle(document.getElementById("late")).color`, false)) === "rgb(255, 0, 255)");
+
+  // ── T6: rebin ─────────────────────────────────────────────────────
+  const before = (await msg({ type: "vga8ping" }))?.stats?.rebins || 0;
+  const rb = await msg({ type: "vga8rebin" });
+  check("T6 rebin ok", rb?.ok && rb.stats.rebins === before + 1, JSON.stringify(rb));
+
+  // ── T7: log ───────────────────────────────────────────────────────
+  const lg = await msg({ type: "vga8log" });
+  check("T7 log lines", lg?.lines?.length > 3, lg?.lines?.length + " lines");
+  check("T7 log has boot", lg?.lines?.some(l => /boot v0\.7\.0/.test(l.msg)));
+  check("T7 log has storage events", lg?.lines?.some(l => /storage changed/.test(l.msg)));
+
+  // ── T8: storage round-trip ────────────────────────────────────────
+  await setSites({ "127.0.0.1": { freeze: true, struct: false } });
+  await sleep(200);
+  check("T8 sites round-trip", (await getSites()).sites?.["127.0.0.1"]?.freeze === true,
+        JSON.stringify(await getSites()));
+  await setSites({});
+  await sleep(200);
+
+  // ── T9: legacy excludeColors migration ────────────────────────────
+  await ext.eval(`chrome.storage.local.clear()`);
+  await ext.eval(`chrome.storage.local.set({excludeColors: {"127.0.0.1": true}})`);
+  await probe.send("Page.enable");
+  await probe.send("Page.reload");
+  await browser.send("Target.activateTarget", { targetId: probeT.id });
+  await sleep(1200);
+  const migrated = await getSites();
+  check("T9 migrated to sites", migrated?.sites?.["127.0.0.1"]?.norm === false, JSON.stringify(migrated));
+  check("T9 legacy removed", (await ext.eval(`chrome.storage.local.get("excludeColors")`))["excludeColors"] === undefined);
+  check("T9 mode excluded after migration", (await msg({ type: "vga8ping" }))?.mode === "excluded");
+
+  // ── T10: reset site (popup-side logic sanity: delete host entry) ──
+  await ext.eval(`(async()=>{const s=await chrome.storage.local.get("sites");const m=s.sites||{};delete m["127.0.0.1"];await chrome.storage.local.set({sites:m})})()`);
+  await sleep(300);
+  check("T10 back to binning", (await msg({ type: "vga8ping" }))?.mode === "binning");
+  check("T10 colors re-binned", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 255, 0)");
+
+  const fails = results.filter(r => !r.pass);
+  console.log(`\n${results.length - fails.length}/${results.length} passed`);
+  probe.close(); ext.close();
+  process.exit(fails.length ? 1 : 0);
+};
+main().catch(e => { console.error("RIG ERROR:", e); process.exit(2); });

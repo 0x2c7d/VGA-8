@@ -21,12 +21,26 @@ Results are cached color→color (pure function): the math runs once
 per distinct color. New/re-styled nodes caught by MutationObserver
 (rAF-batched, style-attribute aware).
 
-## Exclude a site (v0.5.0 — popup toggle)
+## Per-site controls + debug (v0.7.0 — popup)
 
-Click the toolbar icon → **COLORS: ON — exclude**. Toggles the
-normalization off for the current site only (structure theme stays on).
-Per-hostname, persistent, live: excluding stops + restores the exact
-original inline styles instantly; including re-bins instantly.
+Click the toolbar icon for three per-site toggles, all live:
+
+- **COLORS** — normalization on/off. Exclude stops + restores the exact
+  original inline styles instantly; include re-bins instantly.
+- **STRUCTURE** — the whole structural theme (square/flat/monospace/black)
+  on/off. Implemented as `html[data-vga8s]`: every vga8.css rule is gated
+  on that attribute, which quantize.js sets/removes from storage state.
+- **FREEZE** — keep current binning but stop watching new/re-styled nodes
+  (perf on heavy sites; RE-BIN to refresh manually).
+
+Plus debug readouts: MODE line (binning/frozen/excluded), live counters
+(elements binned, writes, rebins, cache size), **RE-BIN** (force fresh
+sweep), **RESET SITE** (clear all flags for this host), a LOG view
+(timestamped quantizer events, last 64) and a STORAGE view (raw `sites`
+map). Toggles live in `chrome.storage.local["sites"]` as
+`{host: {norm?, struct?, freeze?}}`, defaults true/true/false;
+only non-defaults are stored. Legacy v0.5.0 `excludeColors` map
+migrates automatically.
 
 ## Install
 
@@ -37,9 +51,10 @@ original inline styles instantly; including re-bins instantly.
 
 - `manifest.json` — MV3; content_scripts ×2 (MAIN: css+matchMedia · ISOLATED: quantize) + popup + NTP override
 - `vga8.css` — structural theme (geometry, typography, black field, pseudo-elements)
-- `quantize.js` — color normalizer: per-channel binarize + exclusion gate (ISOLATED world — chrome.storage is undefined in MAIN)
+- `quantize.js` — color normalizer + per-site settings + debug message API (ISOLATED world — chrome.storage is undefined in MAIN)
 - `main.js` — matchMedia patch (world MAIN): JS color-scheme sniffing also sees dark
-- `popup.html` / `popup.js` — exclude-site toggle
+- `popup.html` / `popup.js` — per-site controls + debug view (messages the tab's quantizer; top frame only)
+- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 29 checks covering every v0.7.0 path)
 - `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline); tools row built from `tools.json`
 - `tools.json` + `tools/` — local tools launcher manifest + embedded copies (source: `~/Aria-Projects/`, copies shipped on version bump)
 

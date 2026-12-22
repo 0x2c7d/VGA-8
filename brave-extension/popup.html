@@ -1,29 +1,55 @@
 <!doctype html>
-<!-- VGA-8 popup — exclude-website toggle (normalization only, structure stays) -->
+<!-- VGA-8 popup v0.7.0 — per-site granular controls + debug readouts.
+     000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF -->
 <html>
 <head>
 <meta charset="utf-8">
 <style>
   body { background: #000000; color: #FFFFFF; font-family: monospace;
-         margin: 0; width: 240px; }
-  #title { padding: 6px 8px; border-bottom: 1px solid #FFFFFF; font-size: 13px; }
-  #host  { padding: 4px 8px; color: #00FFFF; font-size: 11px;
+         margin: 0; width: 280px; }
+  #title { padding: 6px 8px 2px; font-size: 13px; letter-spacing: 0.1em; }
+  #ver   { color: #00FFFF; font-size: 10px; }
+  #host  { padding: 2px 8px 6px; color: #00FFFF; font-size: 11px;
            border-bottom: 1px solid #FFFFFF; overflow: hidden;
            text-overflow: ellipsis; white-space: nowrap; }
+  #mode  { padding: 4px 8px; font-size: 11px; border-bottom: 1px solid #FFFFFF; }
   button { display: block; width: 100%; background: #000000; color: #FFFFFF;
-           border: none; border-radius: 0; padding: 10px 8px; font-family: monospace;
-           font-size: 14px; cursor: pointer; text-align: center; }
+           border: none; border-radius: 0; padding: 8px; font-family: monospace;
+           font-size: 12px; cursor: pointer; text-align: center;
+           border-bottom: 1px solid #222222; }
   button:hover { background: #FFFFFF; color: #000000; }
-  #state.on  { color: #00FF00; }
-  #state.off { color: #FF0000; }
-  #hint { padding: 4px 8px; font-size: 10px; color: #FFFFFF; opacity: 0.6; }
+  button:disabled { color: #555555; cursor: default; }
+  button:disabled:hover { background: #000000; color: #555555; }
+  #btnrow { display: flex; }
+  #btnrow button { border-right: 1px solid #222222; }
+  #btnrow button:last-child { border-right: none; }
+  .on  { color: #00FF00; }
+  .off { color: #FFFF00; }
+  .err { color: #FF0000; }
+  #stats { padding: 4px 8px; font-size: 10px; color: #FFFFFF;
+           border-top: 1px solid #FFFFFF; word-spacing: 0.3em; }
+  details { border-top: 1px solid #222222; font-size: 10px; }
+  summary { padding: 4px 8px; cursor: pointer; color: #00FFFF; }
+  pre { margin: 0; padding: 4px 8px 6px; white-space: pre-wrap;
+        word-break: break-all; color: #FFFFFF; }
+  #hint { padding: 4px 8px 6px; font-size: 9px; color: #FFFFFF; opacity: 0.6; }
 </style>
 </head>
 <body>
-  <div id="title">VGA-8</div>
+  <div id="title">VGA-8 <span id="ver"></span></div>
   <div id="host">…</div>
-  <button id="toggle">…</button>
-  <div id="hint">normalization only — structure theme stays on</div>
+  <div id="mode">MODE: <span id="state">…</span></div>
+  <button id="tNorm">COLORS: …</button>
+  <button id="tStruct">STRUCTURE: …</button>
+  <button id="tFreeze">FREEZE: …</button>
+  <div id="btnrow">
+    <button id="rebin">RE-BIN</button>
+    <button id="reset">RESET SITE</button>
+  </div>
+  <div id="stats">…</div>
+  <details id="logD"><summary>LOG</summary><pre id="log">open to load</pre></details>
+  <details id="storeD"><summary>STORAGE</summary><pre id="store">…</pre></details>
+  <div id="hint">per-site · top frame · norm/struct/freeze default on/on/off</div>
   <script src="popup.js"></script>
 </body>
 </html>

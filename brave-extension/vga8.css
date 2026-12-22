@@ -6,25 +6,30 @@
  *
  * Approach: structural, not per-site. Sites keep their layout; the theme
  * normalizes geometry (radius/shadow/gradient), typography, and color.
+ *
+ * v0.7.0: every rule is gated on html[data-vga8s] — the attribute is set
+ * by quantize.js (ISOLATED world, shared DOM), so the popup's per-site
+ * STRUCTURE toggle can disable the whole theme live without touching the
+ * manifest's content_scripts css registration.
  */
 
-:root {
-  color-scheme: dark !important;
-}
-
-html {
+html[data-vga8s] {
   color-scheme: dark !important;
   background: #000000 !important;
 }
 
-html, body {
+html[data-vga8s],
+html[data-vga8s] body {
   background: #000000 !important;
   color: #FFFFFF !important;
 }
 
 /* ── structure: square, flat, monospace ─────────────────────────── *
  * Pseudo-elements included: sites hide shadows/radius in ::before/::after. */
-*, *::before, *::after {
+html[data-vga8s],
+html[data-vga8s] *,
+html[data-vga8s] *::before,
+html[data-vga8s] *::after {
   border-radius: 0 !important;
   box-shadow: none !important;
   text-shadow: none !important;
@@ -43,36 +48,45 @@ html, body {
  * Links are normalized like everything else: the site's own link color
  * is what gets binned (K's decision, 2026-12-20). */
 
-::placeholder { color: #FFFFFF !important; opacity: 0.5 !important; }
-::selection   { background: #00FFFF !important; color: #000000 !important; }
+html[data-vga8s] ::placeholder { color: #FFFFFF !important; opacity: 0.5 !important; }
+html[data-vga8s] ::selection   { background: #00FFFF !important; color: #000000 !important; }
 
 /* ── form controls ───────────────────────────────────────────────── */
-input, textarea, select, button {
+html[data-vga8s] input,
+html[data-vga8s] textarea,
+html[data-vga8s] select,
+html[data-vga8s] button {
   background: #000000 !important;
   border-width: 1px !important; /* color: quantize.js binarizes it */
 }
 
-:where(input, textarea, select, button, a):focus-visible {
+html[data-vga8s] :where(input, textarea, select, button, a):focus-visible {
   outline: 1px solid #00FF00 !important;
   outline-offset: -1px;
 }
 
 /* ── scrollbars ──────────────────────────────────────────────────── */
-::-webkit-scrollbar        { width: 12px; height: 12px; background: #000000 !important; }
-::-webkit-scrollbar-thumb  { background: #FFFFFF !important; border: 2px solid #000000 !important; }
-::-webkit-scrollbar-corner { background: #000000 !important; }
+html[data-vga8s] ::-webkit-scrollbar,
+html[data-vga8s]::-webkit-scrollbar        { width: 12px; height: 12px; background: #000000 !important; }
+html[data-vga8s] ::-webkit-scrollbar-thumb,
+html[data-vga8s]::-webkit-scrollbar-thumb  { background: #FFFFFF !important; border: 2px solid #000000 !important; }
+html[data-vga8s] ::-webkit-scrollbar-corner,
+html[data-vga8s]::-webkit-scrollbar-corner { background: #000000 !important; }
 
 /* ── icon-font exceptions ────────────────────────────────────────── *
  * Known icon libraries keep their glyph font instead of going tofu.
  * (SVG icons are unaffected — font-family doesn't touch them.)      */
-.material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp,
-.material-symbols-rounded, .material-symbols-outlined, .material-symbols-sharp,
-.fa, .fas, .far, .fab, .fa-solid, .fa-regular, .fa-brands,
-.bi, .bootstrap-icons,
-.gi, .gg, .oi,
-[class^="ri-"], [class*=" ri-"],
-[class^="oi-"], [class*=" oi-"],
-[class$="-icon"], [class*=" -icon"] {
+html[data-vga8s] .material-icons, html[data-vga8s] .material-icons-outlined,
+html[data-vga8s] .material-icons-round, html[data-vga8s] .material-icons-sharp,
+html[data-vga8s] .material-symbols-rounded, html[data-vga8s] .material-symbols-outlined,
+html[data-vga8s] .material-symbols-sharp,
+html[data-vga8s] .fa, html[data-vga8s] .fas, html[data-vga8s] .far, html[data-vga8s] .fab,
+html[data-vga8s] .fa-solid, html[data-vga8s] .fa-regular, html[data-vga8s] .fa-brands,
+html[data-vga8s] .bi, html[data-vga8s] .bootstrap-icons,
+html[data-vga8s] .gi, html[data-vga8s] .gg, html[data-vga8s] .oi,
+html[data-vga8s] [class^="ri-"], html[data-vga8s] [class*=" ri-"],
+html[data-vga8s] [class^="oi-"], html[data-vga8s] [class*=" oi-"],
+html[data-vga8s] [class$="-icon"], html[data-vga8s] [class*=" -icon"] {
   font-family: -apple-system, "Material Icons", "Material Symbols Rounded",
                "Font Awesome 6 Free", "Font Awesome 6 Brands",
                "Bootstrap Icons", "RemixIcon", monospace !important;

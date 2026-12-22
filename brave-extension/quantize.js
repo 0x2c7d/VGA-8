@@ -1,4 +1,4 @@
-// quantize.js — VGA-8 color normalization
+// quantize.js — VGA-8 color normalization + per-site controls (ISOLATED world)
 // 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
 //
 // Per-channel BINARY normalization (K's spec, 2026-12-20):
@@ -6,23 +6,45 @@
 //   Not luminance, not grayscale, not nearest-color.
 //   Special case: pure black foreground (0,0,0) -> white.
 //   Backgrounds: alpha > 0 -> black; alpha == 0 -> stay transparent.
-//   Color alpha is preserved (only the 3 RGB channels are binned) —
-//   a 50%-alpha white may look gray on black; expected per spec §6.
+//   Color alpha is preserved (only the 3 RGB channels are binned).
 //   Coverage: color, borders, outline, SVG fill/stroke.
 //   Images (<img>/canvas/video pixels) untouched — CSS-only.
-// Determinism: f is a pure function, cached color -> color; the math
-// runs once per distinct color, new/re-styled nodes pay read+write only.
 //
-// Per-site exclusion (v0.5.0): chrome.storage.local["excludeColors"] is
-// a hostname -> true map, toggled from the popup. Excluded site = structure
-// theme stays, normalization off. Live toggle: exclude stops the observer
-// and restores recorded original inline styles; include re-bins immediately.
+// Per-site settings (v0.7.0, K: "granular controls, debuggable"):
+//   chrome.storage.local["sites"] = { "<host>": { norm?, struct?, freeze? } }
+//   defaults: norm=true, struct=true, freeze=false.
+//   norm   off -> stop observing + restore original inline styles
+//   struct off -> remove html[data-vga8s] (gates ALL of vga8.css)
+//   freeze on  -> keep current binning, stop watching new/re-styled nodes
+//   Legacy v0.5.0 "excludeColors" host map migrates to norm=false on boot.
+//
+// Debug API (messages from the popup, top frame only):
+//   vga8ping / vga8stats -> { ok, mode, stats:{elements,writes,rebins,cache,startedAt} }
+//   vga8log              -> { lines:[{t,msg},...] }  (ring buffer, last 64)
+//   vga8rebin            -> force fresh full sweep
 (() => {
   "use strict";
 
-  const STORE_KEY = "excludeColors";
+  const VERSION = "0.7.0";
+  const STORE_KEY = "sites";
+  const LEGACY_KEY = "excludeColors";
 
-  const snapCache = new Map(); // "r,g,b" -> normalized css color
+  // ── state ─────────────────────────────────────────────────────────
+  let settings = { norm: true, struct: true, freeze: false };
+  const stats = { elements: 0, writes: 0, rebins: 0, startedAt: Date.now() };
+  const logLines = [];
+  const snapCache = new Map(); // "r,g,b,a" -> normalized css color
+
+  function logLine(msg) {
+    logLines.push({ t: new Date().toISOString().slice(11, 23), msg });
+    if (logLines.length > 64) logLines.shift();
+  }
+
+  function mode() {
+    if (!settings.norm) return "excluded";
+    if (settings.freeze) return "frozen";
+    return "binning";
+  }
 
   // parses "rgb(r, g, b)", "rgba(r,g,b,a)", "rgb(r g b / a)" -> [r,g,b,a]
   function parseRGBA(str) {
@@ -78,6 +100,7 @@
   const SVG_PROPS = [["fill", "fill"], ["stroke", "stroke"]];
 
   let done = new WeakSet();          // replaced on (re)start
+  let started = false;               // normalization pass ran (not excluded)
   const origins = new Map();         // el -> [[prop, oldValue, priority], ...]
 
   // read phase: one getComputedStyle per element, queue writes
@@ -104,6 +127,7 @@
 
   function apply(jobs) {
     for (const { el, writes } of jobs) {
+      let wrote = 0;
       for (const [p, v] of writes) {
         // skip identical inline value — stops observer feedback loops
         if (el.style.getPropertyValue(p) === v &&
@@ -113,7 +137,9 @@
         list.push([p, el.style.getPropertyValue(p),
                    el.style.getPropertyPriority(p)]);
         el.style.setProperty(p, v, "important");
+        wrote++;
       }
+      if (wrote) { stats.elements++; stats.writes += wrote; }
     }
   }
 
@@ -130,42 +156,65 @@
   }
 
   function fullPass() {
-    const jobs = [];
-    for (const el of document.querySelectorAll("*")) collect(el, jobs);
-    apply(jobs);
+    try {
+      const jobs = [];
+      for (const el of document.querySelectorAll("*")) collect(el, jobs);
+      apply(jobs);
+    } catch (e) {
+      logLine("fullPass error: " + e.message);
+    }
   }
 
   // dynamic pages: batch added/re-styled nodes per frame
   const pending = [];
   let scheduled = false;
   let observer = null;
+
   function flush() {
     scheduled = false;
-    const jobs = [];
-    for (const el of pending.splice(0)) collect(el, jobs);
-    apply(jobs);
+    try {
+      const jobs = [];
+      for (const el of pending.splice(0)) collect(el, jobs);
+      apply(jobs);
+    } catch (e) {
+      logLine("flush error: " + e.message);
+    }
+  }
+
+  function syncObserver() {
+    const want = settings.norm && !settings.freeze;
+    if (want && !observer) {
+      observer = new MutationObserver(onMutations);
+      observer.observe(document, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["style"],
+      });
+    } else if (!want && observer) {
+      observer.disconnect();
+      observer = null;
+    }
   }
 
   function start() {
     done = new WeakSet();
+    started = true;
     pending.length = 0;
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", fullPass, { once: true });
     } else {
       fullPass();
     }
-    observer = new MutationObserver(onMutations);
-    observer.observe(document, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["style"],
-    });
+    syncObserver();
+    logLine("start (norm on, freeze " + (settings.freeze ? "on" : "off") + ")");
   }
 
   function stop() {
     if (observer) { observer.disconnect(); observer = null; }
     restoreAll();
+    started = false;
+    logLine("stop + restore");
   }
 
   function onMutations(muts) {
@@ -195,23 +244,98 @@
     }
   }
 
-  // ── per-site exclusion ────────────────────────────────────────────
-  let excluded = false;
+  // ── structure gate (all of vga8.css keys off this attribute) ─────
+  function applyStruct(on) {
+    const el = document.documentElement;
+    if (!el) return;
+    if (on) el.setAttribute("data-vga8s", "");
+    else el.removeAttribute("data-vga8s");
+  }
 
-  function isExcludedHost(map) {
-    return !!(map && map[location.hostname]);
+  // ── per-site settings ─────────────────────────────────────────────
+  function readSettings(data) {
+    let sites = (data && data[STORE_KEY]) || {};
+    const legacy = data && data[LEGACY_KEY];
+    if (legacy && typeof legacy === "object") {
+      for (const h of Object.keys(legacy)) {
+        if (legacy[h]) {
+          sites[h] = sites[h] || {};
+          sites[h].norm = false;
+        }
+      }
+      // one-shot migration; the set() re-triggers onChanged, harmless
+      chrome.storage.local.set({ [STORE_KEY]: sites });
+      chrome.storage.local.remove(LEGACY_KEY);
+      logLine("migrated legacy excludeColors");
+    }
+    const s = sites[location.hostname] || {};
+    return {
+      norm: s.norm !== false,
+      struct: s.struct !== false,
+      freeze: !!s.freeze,
+    };
+  }
+
+  function applySettings() {
+    applyStruct(settings.struct);
+    if (settings.norm) {
+      if (!started) start();       // first boot, or re-include after exclusion
+      else { syncObserver(); logLine("settings synced (" + mode() + ")"); }
+    } else {
+      stop();
+    }
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local" || !changes[STORE_KEY]) return;
-    const now = isExcludedHost(changes[STORE_KEY].newValue);
-    if (now === excluded) return;
-    excluded = now;
-    if (now) stop(); else start();
+    settings = readSettings({ [STORE_KEY]: changes[STORE_KEY].newValue });
+    logLine("storage changed -> " + mode());
+    applySettings();
   });
 
-  chrome.storage.local.get(STORE_KEY, (data) => {
-    excluded = isExcludedHost(data[STORE_KEY]);
-    if (!excluded) start();
+  // sync default: struct on (matches vga8.css always-on history) so the
+  // theme doesn't flash off for the ms before storage resolves
+  applyStruct(true);
+
+  chrome.storage.local.get([STORE_KEY, LEGACY_KEY], (data) => {
+    settings = readSettings(data);
+    logLine("boot v" + VERSION + " host=" + location.hostname);
+    applySettings();
+  });
+
+  // ── debug message API (top frame only — iframes each run this too) ──
+  const isTop = window.top === window.self;
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (!isTop || !msg || typeof msg.type !== "string" ||
+        !msg.type.startsWith("vga8")) return;
+    if (msg.type === "vga8ping" || msg.type === "vga8stats") {
+      sendResponse({
+        ok: true,
+        mode: mode(),
+        stats: {
+          elements: stats.elements,
+          writes: stats.writes,
+          rebins: stats.rebins,
+          cache: snapCache.size,
+          startedAt: stats.startedAt,
+        },
+        version: VERSION,
+      });
+    } else if (msg.type === "vga8log") {
+      sendResponse({ lines: logLines.slice() });
+    } else if (msg.type === "vga8rebin") {
+      if (!settings.norm) {
+        sendResponse({ ok: false, mode: mode() });
+      } else {
+        done = new WeakSet();
+        stats.rebins++;
+        fullPass();
+        sendResponse({ ok: true, mode: mode(), stats: {
+          elements: stats.elements, writes: stats.writes,
+          rebins: stats.rebins, cache: snapCache.size,
+          startedAt: stats.startedAt,
+        }});
+      }
+    }
   });
 })();

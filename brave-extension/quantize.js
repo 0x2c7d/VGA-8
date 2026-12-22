@@ -25,7 +25,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.7.0";
+  const VERSION = chrome.runtime.getManifest().version; // single source: manifest.json
   const STORE_KEY = "sites";
   const LEGACY_KEY = "excludeColors";
 

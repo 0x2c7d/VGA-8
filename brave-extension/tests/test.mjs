@@ -29,13 +29,15 @@ async function newTab(url) {
 }
 
 class Conn {
-  constructor(wsUrl) { this.wsUrl = wsUrl; }
+  constructor(wsUrl) { this.wsUrl = wsUrl; this.contexts = new Map(); }
   async open() {
     this.ws = new WebSocket(this.wsUrl);
     await new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
     this.id = 0; this.waiters = new Map();
     this.ws.onmessage = (ev) => {
       const m = JSON.parse(ev.data);
+      if (m.method === "Runtime.executionContextCreated")
+        this.contexts.set(m.params.id, m.params.context);
       if (m.id && this.waiters.has(m.id)) { this.waiters.get(m.id)(m); this.waiters.delete(m.id); }
     };
   }
@@ -86,7 +88,8 @@ const main = async () => {
   const ping = await msg({ type: "vga8ping" });
   check("T2 ping ok", ping && ping.ok && ping.mode === "binning", JSON.stringify(ping));
   check("T2 elements counted", ping?.stats?.elements > 0, "elements=" + ping?.stats?.elements);
-  check("T2 version", ping?.version === "0.7.0");
+  const mver = await ext.eval(`chrome.runtime.getManifest().version`);
+  check("T2 version matches manifest", ping?.version === mver, ping?.version + " vs " + mver);
 
   // ── T3: structure toggle ──────────────────────────────────────────
   await setSites({ "127.0.0.1": { struct: false } });
@@ -133,7 +136,7 @@ const main = async () => {
   // ── T7: log ───────────────────────────────────────────────────────
   const lg = await msg({ type: "vga8log" });
   check("T7 log lines", lg?.lines?.length > 3, lg?.lines?.length + " lines");
-  check("T7 log has boot", lg?.lines?.some(l => /boot v0\.7\.0/.test(l.msg)));
+  check("T7 log has boot", lg?.lines?.some(l => /boot v/.test(l.msg)));
   check("T7 log has storage events", lg?.lines?.some(l => /storage changed/.test(l.msg)));
 
   // ── T8: storage round-trip ────────────────────────────────────────
@@ -161,6 +164,50 @@ const main = async () => {
   await sleep(300);
   check("T10 back to binning", (await msg({ type: "vga8ping" }))?.mode === "binning");
   check("T10 colors re-binned", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 255, 0)");
+
+  // ── T11/T12: the popup itself — open popup.html as a tab, point its
+  //    chrome.tabs.query at the probe tab via popup.js's ?host=&tab= hook
+  //    (its scripts live in an isolated world CDP never announces on
+  //    extension pages — clicks work through the shared DOM instead).
+  //    Catches popup-side logic bugs: v0.7.0's setFlag could only turn
+  //    default-ON flags on. ─────────────────────────────────────────────
+  await setSites({});
+  const popT = await newTab(`chrome-extension://${EID}/popup.html?host=127.0.0.1&tab=${probeTabId}`);
+  const pop = new Conn(popT.webSocketDebuggerUrl); await pop.open();
+  await sleep(900);
+
+  const click = (id) => pop.eval(`document.getElementById("${id}").click()`, false);
+  const label = (id) => pop.eval(`document.getElementById("${id}").textContent`, false);
+
+  check("T11 popup resolved host via hook", (await pop.eval(`document.getElementById("host").textContent`, false)) === "127.0.0.1");
+  check("T11 popup pinged probe (mode shown)", /BINNING/i.test(await pop.eval(`document.getElementById("state").textContent`, false)));
+
+  // COLORS: ON -> click -> stored norm:false + probe actually excluded -> click -> back
+  check("T11 label COLORS on first", /ON/.test(await label("tNorm")));
+  await click("tNorm"); await sleep(600);
+  check("T11 norm:false stored", (await getSites()).sites?.["127.0.0.1"]?.norm === false,
+        JSON.stringify(await getSites()));
+  check("T11 probe excluded by button", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 102, 0)");
+  await click("tNorm"); await sleep(600);
+  check("T11 norm back to default (key deleted)", (await getSites()).sites?.["127.0.0.1"] === undefined,
+        JSON.stringify(await getSites()));
+  check("T11 probe re-binned by button", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(255, 255, 0)");
+
+  // STRUCTURE: same switch cycle via the data attribute
+  check("T12 label STRUCTURE on first", /ON/.test(await label("tStruct")));
+  await click("tStruct"); await sleep(500);
+  check("T12 struct:false stored + attr off", (await getSites()).sites?.["127.0.0.1"]?.struct === false &&
+        !(await probe.eval(`document.documentElement.hasAttribute("data-vga8s")`, false)));
+  await click("tStruct"); await sleep(500);
+  check("T12 struct back on", (await getSites()).sites?.["127.0.0.1"] === undefined &&
+        (await probe.eval(`document.documentElement.hasAttribute("data-vga8s")`, false)));
+
+  // FREEZE: full cycle too (its default-off made it the only one that ever worked)
+  await click("tFreeze"); await sleep(500);
+  check("T13 freeze on -> mode frozen", (await msg({ type: "vga8ping" }))?.mode === "frozen");
+  await click("tFreeze"); await sleep(500);
+  check("T13 freeze off -> binning", (await msg({ type: "vga8ping" }))?.mode === "binning" &&
+        (await getSites()).sites?.["127.0.0.1"] === undefined);
 
   const fails = results.filter(r => !r.pass);
   console.log(`\n${results.length - fails.length}/${results.length} passed`);

@@ -18,10 +18,15 @@
     return data[KEY] || {};
   }
 
+  const DEF = { norm: true, struct: true, freeze: false };
   async function setFlag(key, val) {
+    // store the actual value when it differs from the default; delete the
+    // key when it equals it. (Deleting alone can't turn OFF a default-ON
+    // flag — that's how norm/struct got stuck ON in v0.7.0.)
     const sites = await getSites();
     sites[host] = sites[host] || {};
-    if (val) sites[host][key] = true; else delete sites[host][key];
+    if (val === DEF[key]) delete sites[host][key];
+    else sites[host][key] = val;
     if (!Object.keys(sites[host]).length) delete sites[host];
     await chrome.storage.local.set({ [KEY]: sites });
   }
@@ -95,15 +100,23 @@
   // ── wire ──────────────────────────────────────────────────────────
   async function main() {
     $("ver").textContent = "v" + VERSION;
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    tabId = tab ? tab.id : null;
-    try { host = new URL(tab.url).hostname; } catch { host = tab.url || "?"; }
+    // testability hook: ?host=&tab= override (used by tests/test.mjs — lets
+    // popup.html run as a tab against a chosen tab). Real popup: no params.
+    const qs = new URLSearchParams(location.search);
+    if (qs.has("host") && qs.has("tab")) {
+      host = qs.get("host"); tabId = +qs.get("tab");
+    } else {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      tabId = tab ? tab.id : null;
+      try { host = new URL(tab.url).hostname; } catch { host = tab.url || "?"; }
+    }
     $("host").textContent = host;
     await refresh();
 
+    // each handler: target value = inverse of what's currently rendered
     $("tNorm").onclick = async () => {
       const s = (await getSites())[host] || {};
-      await setFlag("norm", s.norm === false); // toggle: off -> include
+      await setFlag("norm", s.norm === false); // currently off -> turn on
       await refresh();
     };
     $("tStruct").onclick = async () => {

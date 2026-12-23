@@ -209,6 +209,45 @@ const main = async () => {
   check("T13 freeze off -> binning", (await msg({ type: "vga8ping" }))?.mode === "binning" &&
         (await getSites()).sites?.["127.0.0.1"] === undefined);
 
+  // ── T14: v0.7.3 norm() unit probe (vga8norm debug API) ────────────
+  // #2: raw-value cache keys + spec-exact binning f(c)=0 if c==0 else 255.
+  //     rgb(0.4,200,0) vs rgb(0.6,200,0): old code keyed both "0,200,0,1"
+  //     and the second got the first's output (0.6 must bin to 255, not 0).
+  //     Engine rounds fractional rgb() on serialization, so this is only
+  //     reachable via direct norm() — hence the probe API.
+  const nn = await msg({ type: "vga8norm", colors: [
+    "rgb(0.4, 200, 0)", "rgb(0.6, 200, 0)",   // collision pair -> both yellow
+    "rgb(0.3, 0, 0)",                          // 0<c<0.5 -> 255 (old: white)
+    "rgb(0, 0, 0)",                            // pure black -> white
+    "rgba(10, 20, 30, 0.5)",                   // alpha preserved
+    "rgb(128, 0, 0)",                          // integer path regression
+  ] });
+  check("T14 fractional 0.4 -> 255", nn?.result?.[0] === "rgb(255, 255, 0)", nn?.result?.[0]);
+  check("T14 collision pair both yellow", nn?.result?.[1] === "rgb(255, 255, 0)", nn?.result?.[1]);
+  check("T14 0<c<0.5 -> 255", nn?.result?.[2] === "rgb(255, 0, 0)", nn?.result?.[2]);
+  check("T14 black -> white", nn?.result?.[3] === "rgb(255, 255, 255)", nn?.result?.[3]);
+  check("T14 alpha preserved", nn?.result?.[4] === "rgba(255, 255, 255, 0.5)", nn?.result?.[4]);
+  check("T14 integer path intact", nn?.result?.[5] === "rgb(255, 0, 0)", nn?.result?.[5]);
+
+  // #4: non-rgb computed formats (Chromium serializes in authored space).
+  // Canvas fallback must bin them, not misread L/chroma/hue as RGB.
+  const nk = await msg({ type: "vga8norm", colors: [
+    "oklch(0.2 0.1 150)",              // -> sRGB (0,33,0) -> green
+    "color(srgb 0.5 0 0 / 0.4)",       // -> (188,0,0,0.4) -> rgba(255,0,0,0.4)
+    "lab(30 40 50)",                   // some green-ish sRGB
+    "not-a-color",                     // canvas rejects -> null, no crash
+  ] });
+  check("T14 oklch binned via canvas", nn && nk?.result?.[0] === "rgb(0, 255, 0)", nk?.result?.[0]);
+  check("T14 color(srgb)+alpha binned", nk?.result?.[1] === "rgba(255, 0, 0, 0.4)", nk?.result?.[1]);
+  check("T14 lab binned", typeof nk?.result?.[2] === "string", nk?.result?.[2]);
+  check("T14 garbage -> null", nk?.result?.[3] === null, String(nk?.result?.[3]));
+
+  // DOM end-to-end: probe.html elements authored in oklch / color(srgb)
+  check("T14 #ok computed binned green", (await probe.eval(`getComputedStyle(document.getElementById("ok")).color`, false)) === "rgb(0, 255, 0)",
+        await probe.eval(`getComputedStyle(document.getElementById("ok")).color`, false));
+  check("T14 #sr computed binned w/ alpha", (await probe.eval(`getComputedStyle(document.getElementById("sr")).color`, false)) === "rgba(255, 0, 0, 0.4)",
+        await probe.eval(`getComputedStyle(document.getElementById("sr")).color`, false));
+
   const fails = results.filter(r => !r.pass);
   console.log(`\n${results.length - fails.length}/${results.length} passed`);
   probe.close(); ext.close();

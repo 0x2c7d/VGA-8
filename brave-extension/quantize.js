@@ -22,6 +22,7 @@
 //   vga8ping / vga8stats -> { ok, mode, stats:{elements,writes,rebins,cache,startedAt} }
 //   vga8log              -> { lines:[{t,msg},...] }  (ring buffer, last 64)
 //   vga8rebin            -> force fresh full sweep
+//   vga8norm {colors:[..]} -> { ok, result:[cssOrNull,...] }  norm() unit probe
 (() => {
   "use strict";
 
@@ -47,24 +48,58 @@
   }
 
   // parses "rgb(r, g, b)", "rgba(r,g,b,a)", "rgb(r g b / a)" -> [r,g,b,a]
+  // STRICT: only rgb()/rgba() take the regex path. Everything else
+  // (oklch/lab/color(srgb)/color-mix/display-p3) goes through a canvas
+  // roundtrip. Probe 2026-12-23 (Chromium 159): computed colors serialize
+  // in the AUTHORED color space — oklch stays "oklch(...)", color() stays
+  // "color(...)"; only rgb/hex/hwb authoring serializes as rgb()/rgba().
+  // The old number-extraction fallback read L/chroma/hue as RGB channels
+  // (BUGS #4). Canvas returns clean integer sRGB + non-premultiplied alpha.
+  const cvCanv = document.createElement("canvas");
+  cvCanv.width = cvCanv.height = 1;
+  const cvCtx = cvCanv.getContext("2d", { willReadFrequently: true });
+  const cvMemo = new Map(); // css string -> [r,g,b,a] | null
+
+  function viaCanvas(str) {
+    const hit = cvMemo.get(str);
+    if (hit !== undefined) return hit;
+    let out = null;
+    // validity probe: capture the sentinel's OWN serialization (Chromium
+    // reads it back as "#010203", not "rgb(1, 2, 3)" — comparing against a
+    // literal failed and garbage colors got painted with the sentinel)
+    cvCtx.fillStyle = "#010203";
+    const sentinel = cvCtx.fillStyle;
+    cvCtx.fillStyle = str;
+    if (cvCtx.fillStyle !== sentinel) {
+      cvCtx.clearRect(0, 0, 1, 1);
+      cvCtx.fillRect(0, 0, 1, 1);
+      const d = cvCtx.getImageData(0, 0, 1, 1).data;
+      // 5th slot = "converted" flag: canvas output carries ±1 noise at
+      // channel boundaries (probe 2026-12-23: a browser process locks in
+      // one conversion variant at startup — oklch(0.2 0.1 150) renders
+      // (0,33,0) in one process, (1,33,1) in another, stable per process).
+      // norm() applies a ≤1 epsilon only on converted values.
+      out = [d[0], d[1], d[2], d[3] / 255, 1];
+    }
+    cvMemo.set(str, out);
+    return out;
+  }
+
   function parseRGBA(str) {
     if (!str || str === "none") return null;
-    const m = /rgba?\(([^)]+)\)/.exec(str);
+    const m = /^rgba?\(([^)]+)\)/.exec(str);
+    if (!m) return viaCanvas(str);
     let nums, alpha = 1;
-    if (m) {
-      const parts = m[1].split("/");
-      nums = parts[0].trim().split(/[,\s]+/).map(Number);
-      if (parts.length > 1) {
-        alpha = parseFloat(parts[1]);
-        if (parts[1].trim().endsWith("%")) alpha /= 100;
-        if (isNaN(alpha)) alpha = 1;
-      } else if (nums.length === 4) {
-        // legacy comma form: rgba(r, g, b, a) — alpha is the 4th number
-        alpha = nums[3];
-        nums = nums.slice(0, 3);
-      }
-    } else {
-      nums = (str.match(/-?\d*\.?\d+/g) || []).map(Number);
+    const parts = m[1].split("/");
+    nums = parts[0].trim().split(/[,\s]+/).map(Number);
+    if (parts.length > 1) {
+      alpha = parseFloat(parts[1]);
+      if (parts[1].trim().endsWith("%")) alpha /= 100;
+      if (isNaN(alpha)) alpha = 1;
+    } else if (nums.length === 4) {
+      // legacy comma form: rgba(r, g, b, a) — alpha is the 4th number
+      alpha = nums[3];
+      nums = nums.slice(0, 3);
     }
     if (!nums || nums.length < 3 || nums.some(isNaN)) return null;
     return [nums[0], nums[1], nums[2], alpha];
@@ -73,13 +108,22 @@
   function norm(css) {
     const p = parseRGBA(css);
     if (!p) return null;
+    // key on the RAW values — identical input -> identical key, no truncation
+    // collisions (BUGS #2: `|0` keys made 0.4 and 0.6 the same entry).
     // alpha in the key: same RGB with different alpha normalizes differently
-    const key = (p[0] | 0) + "," + (p[1] | 0) + "," + (p[2] | 0) + "," + p[3];
+    const key = p.join(",");
     let out = snapCache.get(key);
     if (out === undefined) {
-      let r = Math.round(p[0]) > 0 ? 255 : 0;
-      let g = Math.round(p[1]) > 0 ? 255 : 0;
-      let b = Math.round(p[2]) > 0 ? 255 : 0;
+      // K's spec: f(c) = 0 if c == 0 else 255, per channel. Exact for
+      // rgb()/rgba() inputs (computed values are engine-rounded integers).
+      // Canvas-converted inputs get c <= 1 -> 0: their ±1 startup noise
+      // would otherwise flip true-zero channels to 255. Documented bend,
+      // converted path only.
+      const conv = !!p[4];
+      const bin = c => (conv ? (c > 1 ? 255 : 0) : (c !== 0 ? 255 : 0));
+      let r = bin(p[0]);
+      let g = bin(p[1]);
+      let b = bin(p[2]);
       if (r === 0 && g === 0 && b === 0) r = g = b = 255; // black -> white
       out = (p[3] < 1 ? "rgba(" : "rgb(") +
             r + ", " + g + ", " + b +
@@ -330,6 +374,13 @@
       });
     } else if (msg.type === "vga8log") {
       sendResponse({ lines: logLines.slice() });
+    } else if (msg.type === "vga8norm") {
+      // direct norm() probe — unit-test the binning without DOM indirection.
+      // parsed[] = raw parseRGBA() output, for debugging the pipeline.
+      const colors = Array.isArray(msg.colors) ? msg.colors.slice(0, 16) : [];
+      sendResponse({ ok: true,
+        result: colors.map(c => norm(String(c))),
+        parsed: colors.map(c => parseRGBA(String(c))) });
     } else if (msg.type === "vga8rebin") {
       if (!settings.norm) {
         sendResponse({ ok: false, mode: mode() });

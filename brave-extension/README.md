@@ -21,7 +21,15 @@ Results are cached color→color (pure function): the math runs once
 per distinct color. New/re-styled nodes caught by MutationObserver
 (rAF-batched, style-attribute aware).
 
-## Per-site controls + debug (v0.7.0 — popup; v0.7.1 switch fix)
+Computed colors serialize in the authored color space (Chromium 111+):
+a site specifying `oklch()`/`color()`/`lab()` yields those formats back.
+Non-`rgb()` values go through a memoized 1×1 canvas roundtrip (clean sRGB
+integers). Canvas-converted channels bin `c ≤ 1 → 0` — conversion noise
+varies per browser process and can turn a true zero into a 1; the strict
+spec applies exactly to `rgb()`/`rgba()` inputs (engine-rounded integers).
+Unparseable values are skipped (no write), never guessed.
+
+## Per-site controls + debug (v0.7.0 — popup; v0.7.1 switch fix; v0.7.3 norm probe API)
 
 Click the toolbar icon for three per-site toggles, all live:
 
@@ -40,7 +48,10 @@ sweep), **RESET SITE** (clear all flags for this host), a LOG view
 map). Toggles live in `chrome.storage.local["sites"]` as
 `{host: {norm?, struct?, freeze?}}`, defaults true/true/false;
 only non-defaults are stored. Legacy v0.5.0 `excludeColors` map
-migrates automatically. (v0.7.1: toggles store the actual value when
+migrates automatically. The debug message API also exposes
+`vga8norm {colors:[…]}` → `{result, parsed}` — a direct unit probe of
+the binning math (fractional-edge cases are invisible in the DOM because
+the engine rounds them on serialization). (v0.7.1: toggles store the actual value when
 it differs from the default — v0.7.0 encoded "off = delete key",
 which made the two default-ON flags impossible to turn off.)
 
@@ -60,7 +71,7 @@ neither and behaves identically.
 - `quantize.js` — color normalizer + per-site settings + debug message API (ISOLATED world — chrome.storage is undefined in MAIN)
 - `main.js` — matchMedia patch (world MAIN): JS color-scheme sniffing also sees dark
 - `popup.html` / `popup.js` — per-site controls + debug view (messages the tab's quantizer; top frame only; `?host=&tab=` test hook)
-- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 29 checks covering every v0.7.0 path)
+- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 53 checks covering every path incl. norm() unit probes + canvas color formats)
 - `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline); tools row built from `tools.json`
 - `tools.json` + `tools/` — local tools launcher manifest + embedded copies (source: `~/Aria-Projects/`, copies shipped on version bump)
 

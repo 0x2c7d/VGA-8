@@ -1,8 +1,9 @@
 # VGA-8 brave-extension — bug log
 
 *(Code-logic review 2026-12-22, full read of quantize.js / popup.js / main.js /
-vga8.css / manifest.json / newtab.html+js. K cut: #1 + #3 fixed in v0.7.2;
-rest logged, not yet scheduled. Status: fixed / open / verify / minor.)*
+vga8.css / manifest.json / newtab.html+js. K cut: #1 + #3 fixed in v0.7.2,
+#2 + #4 fixed in v0.7.3. Rest logged, not yet scheduled.
+Status: fixed / open / verify / minor.)*
 
 ## Fixed
 
@@ -20,23 +21,41 @@ if `tab` was undefined the catch re-threw, `main()` rejected before any handler
 was wired: every button dead, no visible error. The `tabId` line already guarded
 null; the URL line now guards `tab && tab.url`, fallback `"?"`.
 
-## Open
+## Fixed in v0.7.3 (2026-12-23)
 
-### #2 — Cache key ≠ output: fractional channels collide (quantize.js norm())
-Cache key uses `p[0] | 0` (truncate); output uses `Math.round`. Inputs 0.4 and
-0.6 both key as `"0"` — first one wins, second gets the wrong bin. Spec also
-bent: `Math.round(c) > 0` maps 0 < c < 0.5 → 0, but K's spec is
-`f(c) = 0 if c==0 else 255` (0.3 → 255). Integer computed colors unaffected;
-only fractional serializations (modern Chromium can emit them).
-**Fix shape:** key on the same rounded value the output uses; test `> 0` not `round > 0`.
-K: fold into a later quantize pass.
+### #2 — Cache key ≠ output: fractional channels collide — FIXED v0.7.3
+Key now `p.join(",")` (raw parsed values — identical input → identical key,
+no `|0` truncation collisions); binning is spec-exact `c !== 0 ? 255 : 0`.
+Probe finding: Chromium 159 ROUNDS fractional rgb() on computed-style
+serialization (`rgb(0.4, 0.6, 0.3)` → `rgb(0, 1, 0)`), so the collision was
+only reachable via non-rgb formats — which #4's canvas path now integerizes.
+New debug API `vga8norm {colors:[…]}` → `{result, parsed}`: direct norm()
+unit probe, makes the fractional/spec cases observable (the engine rounds
+them away in the DOM). T14 covers collision pair, 0<c<0.5, black→white, alpha.
 
-### #4 — parseRGBA fallback dangerous for non-rgb() computed formats (quantize.js)
-If Chromium ever serializes a computed color as `oklch(...)` / `color(srgb ...)`,
-the number-extraction fallback reads L/chroma/hue as RGB channels (oklch L=0.2,
-a dark color, would bin to 255). Believed computed `color` stays `rgb()` in
-practice, but failure is silent.
-**Verify:** one probe test on a modern site (oklch-specified color) before trusting.
+### #4 — parseRGBA fallback dangerous for non-rgb() computed formats — FIXED v0.7.3
+Probe (2026-12-23, Chromium 159): computed colors serialize in the **authored
+color space** — `oklch(0.2 0.1 150)` stays `oklch(...)`, `color(srgb …)` stays
+`color(…)`, `lab()` stays `lab()`; only rgb/hex/hwb authoring serializes as
+`rgb()/rgba()`. The old number-extraction fallback read L/chroma/hue as RGB
+channels — real bug, not theoretical.
+**Fix:** strict `^rgba?\(` fast path; everything else through a memoized 1×1
+canvas roundtrip (`fillStyle` → `getImageData` → clean sRGB integers,
+non-premultiplied alpha). Two probe findings baked in:
+- Sentinel readback is `"#010203"`, NOT `"rgb(1, 2, 3)"` — comparing against
+  a literal made the validity check always pass; garbage got painted with the
+  sentinel color. Fix: capture the sentinel's own serialization first.
+- **oklch→sRGB conversion noise:** each browser PROCESS locks in one variant
+  at startup — `oklch(0.2 0.1 150)` renders `(0,33,0)` in one process,
+  `(1,33,1)` in another (stable per process, per-tab identical; transient
+  early-page shifts observed too). True-zero channels can read as 1 → strict
+  binning would flip them to 255. **Documented bend:** canvas-converted values
+  bin `c <= 1 → 0` (5th parse slot flags converted); the rgb()/rgba() fast
+  path keeps spec-exact `!== 0` (computed values there are engine-rounded
+  integers). Verified: 53/53 twice on two different browser processes (one
+  clean variant, one noisy).
+Canvas covers oklch/oklab/lab/lch/color()/color-mix/display-p3 — anything the
+canvas fillStyle setter accepts; rejects → null (safe skip, no write).
 
 ## Minor (logged, unscheduled)
 

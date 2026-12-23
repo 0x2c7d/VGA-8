@@ -34,7 +34,7 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - **verify.sh latent bug fixed**: the SGR scanner's `16..231` fallback branch treated bare attribute codes as 256-cube colors — `39` (default-fg) resolved to fake (0,153,255), `22` (normal intensity) to (0,51,0). Cube colors only exist after a `38`/`48` introducer; fallback deleted entirely. chawan exposed both; btop/micro never emitted bare attrs in range.
 - **Black surface forced** (K asked "should background be black?"): pages without explicit bg are already black (terminal default); dark-scheme sites serve their own palettes; the exception is hard-coded light sites → user style forces `* { background: #000 !important }` + `* { color: #fff !important }`, cyan links win on specificity (`a[href]` beats `*`). Same move as zathura recolor. Link hints keep magenta channel (black on magenta).
 
-## Brave extension (`brave-extension/`) — added 2026-12-19, v0.7.2 on 2026-12-22
+## Brave extension (`brave-extension/`) — added 2026-12-19, v0.7.3 on 2026-12-23
 - VGA-8 theme for web content + New Tab. MV3, load-unpacked from this dir.
 - Files: `manifest.json`, `vga8.css`, `quantize.js`, `main.js`, `newtab.html`, `newtab.js`.
 - Approach: **structural, not per-site** — square corners, flat (no shadows/gradients), monospace via fontconfig alias (same resolution as foot), black bg, cyan links / magenta visited, green focus rings, square scrollbars. Icon-font classes get a glyph-font exception list. Plus NTP override: clock/date + DDG search, type-anywhere-to-focus.
@@ -59,12 +59,32 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
   - **Fix:** store the actual value when it differs from the default (`DEF` table), delete only when equal. Handler logic was already computing the right target — only setFlag was wrong.
   - **Version source:** quantize.js had `VERSION = "0.7.0"` hardcoded (drift waiting to happen) → now `chrome.runtime.getManifest().version`.
   - **Rig gotcha (big one):** extension page scripts run in an ISOLATED world whose context **CDP never announces** on extension pages — `addScriptToEvaluateOnNewDocument` / default-context eval patch a *different* `chrome.tabs` than popup.js sees. Solution: popup.js got a `?host=&tab=` test hook; rig opens popup.html as a tab with the hook → real DOM clicks (DOM is shared across worlds) → assertions via storage + the probe page. 41/41 green, T11-T13 = full button switch cycles (label, storage, AND quantizer state flip both ways).
+- **v0.7.3 — #2 + #4 fixed (2026-12-23, K: "continue with your extension work")**:
+  - **#2:** cache key = raw parsed values (`p.join(",")`), binning spec-exact
+    `c !== 0 ? 255 : 0`. Engine rounds fractional rgb() on serialization, so
+    collisions were only reachable via non-rgb formats (now canvas-integerized).
+  - **#4:** probe settled it — Chromium 159 serializes computed colors in the
+    AUTHORED space (oklch stays oklch, color() stays color; rgb/hex/hwb → rgb()).
+    parseRGBA now strict `^rgba?\(` fast path + memoized 1×1 canvas roundtrip
+    fallback (covers oklch/lab/color()/color-mix/display-p3; rejects → null).
+  - **Canvas gotchas (probe 2026-12-23):** fillStyle sentinel reads back as
+    `"#010203"` not `"rgb(1, 2, 3)"` (capture its own serialization for the
+    validity check); **oklch→sRGB conversion is process-stable but
+    process-variant** — same color renders `(0,33,0)` in one browser process,
+    `(1,33,1)` in another (locked at startup; per-tab identical). Canvas path
+    bins `c <= 1 → 0` (documented bend, converted values only; 5th parse slot
+    flags conversion) so true-zero channels survive ±1 noise. Fast path stays
+    spec-exact.
+  - **New debug API:** `vga8norm {colors:[…]}` → `{result, parsed}` — direct
+    norm() unit probe (fractional/spec cases are invisible in the DOM because
+    the engine rounds them on serialization).
+  - Rig: **53/53**, run twice on two browser processes (one clean conversion
+    variant, one noisy) — eps design holds both ways.
 - **v0.7.2 code-logic review + fixes (K, 2026-12-22: "check the code logic for bugs")**:
   - Full read of all extension files. **Full bug log: `brave-extension/BUGS.md`** (fixed/open/minor + clean list).
   - **#1 fixed — memory leak:** `origins` was a Map pinning every binned element forever (detached nodes accumulate on DOM-heavy sites). Now WeakMap + parallel `touchedEls` array for restore iteration.
   - **#3 fixed — dead-popup edge:** popup `main()` catch block re-threw on undefined `tab` (`tab.url` in catch), killing all handler wiring silently. Guarded.
-  - **#2 open — cache-key/output mismatch:** key truncates (`|0`), output rounds (`Math.round`); fractional channels (0.4 vs 0.6) collide in cache; spec says `c==0 → 0` but code maps 0<c<0.5 → 0. K: fold into later pass.
-  - **#4 verify — parseRGBA fallback** reads oklch/color(srgb) numbers as RGB channels if Chromium ever serializes computed colors that way (believed not; one probe test settles it).
+  - (#2 + #4 from this review — fixed in v0.7.3 above.)
   - Minor unscheduled: self-write observer churn, 1-frame freeze overshoot, stats double-count, popup double-click race, popup grays (chrome), newtab Ctrl/Cmd focus-steal, coverage tail (text-decoration-color etc.).
 - **MAIN-world gotcha (hard-won):** `chrome.storage`/`chrome.runtime` are **undefined in world MAIN** (page's chrome namespace shadows extension APIs) — v0.5.0's storage gate killed the whole quantizer when it shared main.js's MAIN entry. Fix: second content_scripts entry, ISOLATED world, for quantize.js. matchMedia patch stays MAIN (needs page's window.matchMedia).
 - **Unpacked-dir extension ID = path hash**, NOT the pem (pem-derived ID gave chrome-error on the popup URL in testing). Path: sha256 of absolute dir path → first 32 hex → a-p map.

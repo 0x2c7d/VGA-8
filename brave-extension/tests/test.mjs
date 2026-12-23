@@ -1,4 +1,4 @@
-// v0.7.4 headless verification — CDP over node WebSocket.
+// v0.7.5 headless verification — CDP over node WebSocket.
 // Run:  python3 -m http.server 8081 --directory <ext>/tests
 //       brave-origin --headless=new --no-sandbox --disable-gpu \
 //         --load-extension=<ext dir> --remote-debugging-port=9223 \
@@ -299,6 +299,34 @@ const main = async () => {
   check("T18 Cmd+W no steal", nt?.metaSteal === false);
   check("T18 Alt+A no steal", nt?.altSteal === false);
   check("T18 plain key focuses search", nt?.plainFocus === true);
+
+  // ── T19: popup double-click race (v0.7.5) — ops are queued, so N rapid
+  //    clicks on the same toggle must land in order: 2 clicks = back to
+  //    default (key deleted), 3 clicks = off. Pre-fix, both clicks read
+  //    pre-first-click storage and wrote the same target twice.
+  //    NOTE: T16 restyled the card to rgb(0,128,255) — the site's CURRENT
+  //    color — so exclude→include re-bins to CYAN (0,255,255), and the
+  //    excluded state shows rgb(0, 128, 255), not the original orange.
+  await setSites({});
+  await sleep(300);
+  const t19w0 = (await msg({ type: "vga8ping" }))?.stats?.writes;
+  pop.eval(`document.getElementById("tNorm").click(); document.getElementById("tNorm").click()`, false);
+  await sleep(900);
+  check("T19 double-click restores default", (await getSites()).sites?.["127.0.0.1"] === undefined,
+        JSON.stringify(await getSites()));
+  check("T19 double-click re-bins probe (site's current color -> cyan)",
+        (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(0, 255, 255)",
+        await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false));
+  check("T19 re-bin actually wrote (writes up)", (await msg({ type: "vga8ping" }))?.stats?.writes > t19w0,
+        t19w0 + " -> " + (await msg({ type: "vga8ping" }))?.stats?.writes);
+  check("T19 label back to ON", /ON/.test(await label("tNorm")), await label("tNorm"));
+  pop.eval(`document.getElementById("tNorm").click(); document.getElementById("tNorm").click(); document.getElementById("tNorm").click()`, false);
+  await sleep(1100);
+  check("T19 triple-click lands OFF", (await getSites()).sites?.["127.0.0.1"]?.norm === false,
+        JSON.stringify(await getSites()));
+  check("T19 triple-click excludes probe (restored site value)",
+        (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(0, 128, 255)",
+        await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false));
 
   const fails = results.filter(r => !r.pass);
   console.log(`\n${results.length - fails.length}/${results.length} passed`);

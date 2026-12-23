@@ -1,4 +1,4 @@
-// popup.js — VGA-8 per-site controls + debug view (v0.7.0)
+// popup.js — VGA-8 per-site controls + debug view (v0.7.0, queue fix v0.7.5)
 // 000000 FFFFFF FF0000 00FF00 0000FF FFFF00 00FFFF FF00FF
 //
 // Storage: sites = { "<host>": { norm?, struct?, freeze? } }, defaults
@@ -98,6 +98,13 @@
   }
 
   // ── wire ──────────────────────────────────────────────────────────
+  // Serialize storage read-modify-write ops: a rapid second click used to
+  // read pre-first-click storage, recompute the same target, and lose the
+  // toggle (two quick clicks = no-op instead of back-to-default). Each
+  // handler queues behind the previous one; clicks land in order.
+  let ops = Promise.resolve();
+  const queue = (fn) => (ops = ops.then(fn).catch(() => {}));
+
   async function main() {
     $("ver").textContent = "v" + VERSION;
     // testability hook: ?host=&tab= override (used by tests/test.mjs — lets
@@ -117,33 +124,34 @@
     $("host").textContent = host;
     await refresh();
 
-    // each handler: target value = inverse of what's currently rendered
-    $("tNorm").onclick = async () => {
+    // each handler: target value = inverse of what's currently stored
+    // (queued — see above)
+    $("tNorm").onclick = () => queue(async () => {
       const s = (await getSites())[host] || {};
       await setFlag("norm", s.norm === false); // currently off -> turn on
       await refresh();
-    };
-    $("tStruct").onclick = async () => {
+    });
+    $("tStruct").onclick = () => queue(async () => {
       const s = (await getSites())[host] || {};
       await setFlag("struct", s.struct === false);
       await refresh();
-    };
-    $("tFreeze").onclick = async () => {
+    });
+    $("tFreeze").onclick = () => queue(async () => {
       const s = (await getSites())[host] || {};
       await setFlag("freeze", !s.freeze);
       await refresh();
-    };
-    $("rebin").onclick = async () => {
+    });
+    $("rebin").onclick = () => queue(async () => {
       const resp = await send({ type: "vga8rebin" });
       if (resp && resp.ok) renderMode(resp);
       await refresh();
-    };
-    $("reset").onclick = async () => {
+    });
+    $("reset").onclick = () => queue(async () => {
       const sites = await getSites();
       delete sites[host];
       await chrome.storage.local.set({ [KEY]: sites });
       await refresh();
-    };
+    });
     $("logD").addEventListener("toggle", async () => {
       if (!$("logD").open) return;
       const resp = await send({ type: "vga8log" });

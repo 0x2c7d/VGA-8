@@ -59,6 +59,31 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
   - **Fix:** store the actual value when it differs from the default (`DEF` table), delete only when equal. Handler logic was already computing the right target — only setFlag was wrong.
   - **Version source:** quantize.js had `VERSION = "0.7.0"` hardcoded (drift waiting to happen) → now `chrome.runtime.getManifest().version`.
   - **Rig gotcha (big one):** extension page scripts run in an ISOLATED world whose context **CDP never announces** on extension pages — `addScriptToEvaluateOnNewDocument` / default-context eval patch a *different* `chrome.tabs` than popup.js sees. Solution: popup.js got a `?host=&tab=` test hook; rig opens popup.html as a tab with the hook → real DOM clicks (DOM is shared across worlds) → assertions via storage + the probe page. 41/41 green, T11-T13 = full button switch cycles (label, storage, AND quantizer state flip both ways).
+- **v0.7.5 — popup double-click race (IN PROGRESS, 2026-12-23)**:
+  - **Fix applied:** popup.js handlers queue through `ops` promise chain
+    (`queue = fn => ops = ops.then(fn).catch(()=>{})`) — serialized
+    read-modify-write; N rapid clicks land in order. Storage states verified
+    correct (2 clicks = key deleted, 3 = norm:false — log shows all four
+    quantizer events processed in order: excluded→stop→binning→start ×2).
+  - **OPEN MYSTERY (rig 68/70, T19):** after exclude→include cycle,
+    `stats.writes` stays 181 (fullPass wrote ZERO page-wide) and the excluded
+    card shows CYAN rgb(0,255,255) instead of the site's current
+    rgb(0,128,255). Both symptoms consistent: **restoreAll left cyan inline
+    → identical-skip blocked every re-write**. Candidates: (a) card's origins
+    list empty at stop (consumed by an earlier restoreAll — T11-T13 button
+    cycles each stop→restore→start→apply-push; maybe one cycle didn't
+    re-push), (b) T16's apply double-pushed and recorded our own cyan as the
+    "original". **Next step:** minimal standalone repro — bin card → site
+    restyle → exclude (dump card inline) → include (dump inline + writes).
+    Restore works → inline (0,128,255) + writes+1; broken → inline stays
+    cyan + list empty. dbg gotchas: `includes("newtab")` also matches
+    chrome://newtab-footer (use "newtab.html"); bare top-level await in
+    Runtime.evaluate needs async-IIFE wrap (test.mjs pattern); ad-hoc dbg
+    `resp||{err:...}` serializes {err:undefined} as {} — use test.mjs's
+    msg() shape.
+  - T19 expectations corrected: after T16 the card's site color is
+    (0,128,255) → re-bin = cyan, excluded = rgb(0, 128, 255) (not orange —
+    T16's site restyle is the site's own doing).
 - **v0.7.4 — minor-list batch (2026-12-23, K: "continue with your extension work")**:
   - **Self-write churn fixed:** `apply()` marks written elements (`selfWrote`
     WeakSet); `onMutations` skips them (`stats.skips` in vga8ping). Marks live

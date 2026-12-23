@@ -2,7 +2,7 @@
 
 *(Code-logic review 2026-12-22, full read of quantize.js / popup.js / main.js /
 vga8.css / manifest.json / newtab.html+js. K cut: #1 + #3 fixed in v0.7.2,
-#2 + #4 fixed in v0.7.3. Rest logged, not yet scheduled.
+#2 + #4 fixed in v0.7.3, minor list mostly fixed in v0.7.4.
 Status: fixed / open / verify / minor.)*
 
 ## Fixed
@@ -57,25 +57,49 @@ non-premultiplied alpha). Two probe findings baked in:
 Canvas covers oklch/oklab/lab/lch/color()/color-mix/display-p3 — anything the
 canvas fillStyle setter accepts; rejects → null (safe skip, no write).
 
+## Fixed in v0.7.4 (2026-12-23) — minor-list batch
+
+### Self-write churn — FIXED
+`apply()` marks written elements in `selfWrote` (WeakSet); `onMutations`
+skips marked elements (`stats.skips` counter, exposed in vga8ping) instead
+of re-collecting. Marks live exactly one observer batch (replaced at batch
+end + on observer (re)connect). Effect visible in the rig: skips=181 after
+one page load — every fullPass write used to cost a wasted re-collect pass.
+**T16 found a real ordering bug while testing this:** `start()` ran
+`fullPass()` BEFORE `syncObserver()`, so on re-include (storage resolves
+post-load) the fullPass writes were never observed → marks never replaced →
+the next site restyle of a marked element was skipped as a false self-write
+and lost until the site wrote again. Fix: observer connects first; also
+fresh marks on the observer create branch (covers rebin-while-frozen).
+Remaining accepted hole: a site write landing in the SAME microtask window
+as our write to the same element is skipped once — self-healing (next write
+wins).
+
+### 1-frame freeze overshoot — FIXED
+`flush()` returns early when `observer` is null: a flush scheduled before
+freeze/exclude disconnect no longer bins stale pending nodes.
+
+### `stats.elements` double-count — FIXED
+`counted` WeakSet (replaced with `done` on start/rebin): elements counted
+once. T16 asserts restyle bumps `writes`, not `elements`.
+
+### newtab Ctrl/Cmd focus steal — FIXED
+`e.ctrlKey || e.metaKey || e.altKey` guard before the type-anywhere focus.
+T18 covers Ctrl/Cmd/Alt no-steal + plain-key focus.
+
+### Coverage tail — PARTIALLY fixed
+`text-decoration-color` (colored underlines) + `column-rule-color` now
+binned (T17). Still untouched: `text-emphasis-color`,
+`-webkit-text-stroke-color`, `scrollbar-color` (scrollbar is vga8.css
+territory anyway).
+
 ## Minor (logged, unscheduled)
 
-- **Self-write churn** (quantize.js): our inline writes fire style mutations →
-  observer re-collects each element next frame. No loop (identical-skip catches
-  it), but wasted pass on heavy sites. A self-write marker would skip it.
-- **1-frame freeze overshoot**: an rAF flush already scheduled runs once after
-  freeze disconnects the observer. Harmless.
-- **`stats.elements` double-counts** re-styled elements — counts write events,
-  not unique elements. Cosmetic in the popup readout.
-- **Rapid double-click race** (popup.js): async storage means a second click can
-  read a stale label; both clicks usually resolve to the same target. Converges
-  via the 1.5s poll.
-- **Popup CSS grays** `#222222`/`#555555` — non-palette (extension chrome, not
-  web content; acceptable).
-- **newtab keydown steals focus on Ctrl/Cmd combos**: `e.key.length === 1` is
-  true for copy-shortcut keys. One `e.ctrlKey || e.metaKey` check fixes it.
-- **Coverage tail** (gaps, not bugs): `text-decoration-color` (colored
-  underlines) not binned; `column-rule-color`, `text-emphasis-color`,
-  `-webkit-text-stroke-color`, `scrollbar-color` untouched.
+- **Rapid double-click race** (popup.js): async storage means a second click
+  can read a stale label; both clicks usually resolve to the same target.
+  Converges via the 1.5s poll.
+- **Popup CSS grays** `#222222`/`#555555` — non-palette (extension chrome,
+  not web content; acceptable).
 
 ## Clean (no logic bugs found)
 

@@ -23,6 +23,10 @@
 //   vga8log              -> { lines:[{t,msg},...] }  (ring buffer, last 64)
 //   vga8rebin            -> force fresh full sweep
 //   vga8norm {colors:[..]} -> { ok, result:[cssOrNull,...] }  norm() unit probe
+//
+// v0.7.4 minor-list batch: self-write skip (our inline writes no longer
+// re-trigger collection), unique-element stats, flush overshoot guard,
+// coverage tail (text-decoration-color, column-rule-color).
 (() => {
   "use strict";
 
@@ -32,7 +36,7 @@
 
   // ── state ─────────────────────────────────────────────────────────
   let settings = { norm: true, struct: true, freeze: false };
-  const stats = { elements: 0, writes: 0, rebins: 0, startedAt: Date.now() };
+  const stats = { elements: 0, writes: 0, rebins: 0, skips: 0, startedAt: Date.now() };
   const logLines = [];
   const snapCache = new Map(); // "r,g,b,a" -> normalized css color
 
@@ -140,10 +144,13 @@
     ["borderBottomColor", "border-bottom-color"],
     ["borderLeftColor", "border-left-color"],
     ["outlineColor", "outline-color"],
+    ["textDecorationColor", "text-decoration-color"], // colored underlines
+    ["columnRuleColor", "column-rule-color"],
   ];
   const SVG_PROPS = [["fill", "fill"], ["stroke", "stroke"]];
 
   let done = new WeakSet();          // replaced on (re)start
+  let counted = new WeakSet();       // unique-elements stat; replaced with done
   let started = false;               // normalization pass ran (not excluded)
   // el -> [[prop, oldValue, priority], ...]. WeakMap, not Map: a Map pins
   // every binned element for the page's lifetime (leak on DOM-heavy sites —
@@ -174,6 +181,15 @@
     jobs.push({ el, writes });
   }
 
+  // Self-write marker: elements we wrote to this observer batch. Our inline
+  // writes fire style mutations otherwise — onMutations skips marked elements
+  // (stats.skips) instead of re-collecting them (v0.7.4: churn fix). Marks
+  // live exactly one observer batch: replaced at the end of onMutations and
+  // on (re)start, so a LATER site restyle of a marked element is never lost
+  // — only a site write landing in the same microtask window as ours is
+  // (self-healing: the site's next write wins).
+  let selfWrote = new WeakSet();
+
   function apply(jobs) {
     for (const { el, writes } of jobs) {
       let wrote = 0;
@@ -186,9 +202,13 @@
         list.push([p, el.style.getPropertyValue(p),
                    el.style.getPropertyPriority(p)]);
         el.style.setProperty(p, v, "important");
+        selfWrote.add(el);
         wrote++;
       }
-      if (wrote) { stats.elements++; stats.writes += wrote; }
+      if (wrote) {
+        if (!counted.has(el)) { counted.add(el); stats.elements++; }
+        stats.writes += wrote;
+      }
     }
   }
 
@@ -223,6 +243,10 @@
 
   function flush() {
     scheduled = false;
+    // overshoot guard: freeze/exclude disconnects the observer between
+    // schedule and rAF fire — a stale flush would bin nodes the user just
+    // excluded (v0.7.4 minor list)
+    if (!observer) return;
     try {
       const jobs = [];
       for (const el of pending.splice(0)) collect(el, jobs);
@@ -242,6 +266,10 @@
         attributes: true,
         attributeFilter: ["style"],
       });
+      // fresh marks on (re)connect: stale marks from unobserved writes
+      // (fullPass before connect, rebin-while-frozen) would otherwise
+      // swallow the next site restyle of a marked element
+      selfWrote = new WeakSet();
     } else if (!want && observer) {
       observer.disconnect();
       observer = null;
@@ -250,14 +278,21 @@
 
   function start() {
     done = new WeakSet();
+    counted = new WeakSet();
     started = true;
     pending.length = 0;
+    // observer BEFORE fullPass: our writes must be observed, or their
+    // selfWrote marks never get replaced (marks swap inside onMutations
+    // only) and the next site restyle of a marked element is skipped as
+    // a false self-write — lost until the site writes again. Found via
+    // T16: re-include ran fullPass pre-connect (storage resolves post-
+    // load), card stayed marked, site restyle skipped.
+    syncObserver();
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", fullPass, { once: true });
     } else {
       fullPass();
     }
-    syncObserver();
     logLine("start (norm on, freeze " + (settings.freeze ? "on" : "off") + ")");
   }
 
@@ -272,8 +307,10 @@
     let touched = false;
     for (const m of muts) {
       if (m.type === "attributes") {
-        // site rewrote our inline style: allow re-collection
+        // site rewrote our inline style: allow re-collection — unless the
+        // write was OURS (selfWrote marks this batch's writes)
         if (m.target.nodeType === 1) {
+          if (selfWrote.has(m.target)) { stats.skips++; continue; }
           done.delete(m.target);
           pending.push(m.target);
           touched = true;
@@ -289,6 +326,8 @@
         touched = true;
       }
     }
+    // marks live exactly one observer batch (see selfWrote note)
+    selfWrote = new WeakSet();
     if (touched && !scheduled) {
       scheduled = true;
       requestAnimationFrame(flush);
@@ -367,6 +406,7 @@
           elements: stats.elements,
           writes: stats.writes,
           rebins: stats.rebins,
+          skips: stats.skips,
           cache: snapCache.size,
           startedAt: stats.startedAt,
         },
@@ -386,11 +426,12 @@
         sendResponse({ ok: false, mode: mode() });
       } else {
         done = new WeakSet();
+        counted = new WeakSet();
         stats.rebins++;
         fullPass();
         sendResponse({ ok: true, mode: mode(), stats: {
           elements: stats.elements, writes: stats.writes,
-          rebins: stats.rebins, cache: snapCache.size,
+          rebins: stats.rebins, skips: stats.skips, cache: snapCache.size,
           startedAt: stats.startedAt,
         }});
       }

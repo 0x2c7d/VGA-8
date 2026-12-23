@@ -17,8 +17,11 @@ function tick() {
 }
 tick();
 setInterval(tick, 1000);
-// type anywhere → focus the search field
+// type anywhere → focus the search field.
+// Modifier combos are NOT typing: Ctrl+W / Cmd+T / Alt+Tab must keep their
+// shortcuts (v0.7.4 minor list — e.key.length === 1 is true for those keys).
 document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.length === 1 && document.activeElement !== q) q.focus();
 });
 q.focus();

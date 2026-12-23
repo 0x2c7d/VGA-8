@@ -34,7 +34,7 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
 - **verify.sh latent bug fixed**: the SGR scanner's `16..231` fallback branch treated bare attribute codes as 256-cube colors — `39` (default-fg) resolved to fake (0,153,255), `22` (normal intensity) to (0,51,0). Cube colors only exist after a `38`/`48` introducer; fallback deleted entirely. chawan exposed both; btop/micro never emitted bare attrs in range.
 - **Black surface forced** (K asked "should background be black?"): pages without explicit bg are already black (terminal default); dark-scheme sites serve their own palettes; the exception is hard-coded light sites → user style forces `* { background: #000 !important }` + `* { color: #fff !important }`, cyan links win on specificity (`a[href]` beats `*`). Same move as zathura recolor. Link hints keep magenta channel (black on magenta).
 
-## Brave extension (`brave-extension/`) — added 2026-12-19, v0.7.3 on 2026-12-23
+## Brave extension (`brave-extension/`) — added 2026-12-19, v0.7.4 on 2026-12-23
 - VGA-8 theme for web content + New Tab. MV3, load-unpacked from this dir.
 - Files: `manifest.json`, `vga8.css`, `quantize.js`, `main.js`, `newtab.html`, `newtab.js`.
 - Approach: **structural, not per-site** — square corners, flat (no shadows/gradients), monospace via fontconfig alias (same resolution as foot), black bg, cyan links / magenta visited, green focus rings, square scrollbars. Icon-font classes get a glyph-font exception list. Plus NTP override: clock/date + DDG search, type-anywhere-to-focus.
@@ -59,6 +59,25 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
   - **Fix:** store the actual value when it differs from the default (`DEF` table), delete only when equal. Handler logic was already computing the right target — only setFlag was wrong.
   - **Version source:** quantize.js had `VERSION = "0.7.0"` hardcoded (drift waiting to happen) → now `chrome.runtime.getManifest().version`.
   - **Rig gotcha (big one):** extension page scripts run in an ISOLATED world whose context **CDP never announces** on extension pages — `addScriptToEvaluateOnNewDocument` / default-context eval patch a *different* `chrome.tabs` than popup.js sees. Solution: popup.js got a `?host=&tab=` test hook; rig opens popup.html as a tab with the hook → real DOM clicks (DOM is shared across worlds) → assertions via storage + the probe page. 41/41 green, T11-T13 = full button switch cycles (label, storage, AND quantizer state flip both ways).
+- **v0.7.4 — minor-list batch (2026-12-23, K: "continue with your extension work")**:
+  - **Self-write churn fixed:** `apply()` marks written elements (`selfWrote`
+    WeakSet); `onMutations` skips them (`stats.skips` in vga8ping). Marks live
+    one observer batch (replaced at batch end + observer create). Rig shows
+    skips=181 after one load — the wasted re-collect passes are gone.
+  - **Ordering bug T16 caught while testing this (real, would bite K's sites):**
+    `start()` ran fullPass BEFORE syncObserver → on re-include (storage
+    resolves post-load) fullPass writes were never observed → marks never
+    replaced → next site restyle of a marked element skipped as false
+    self-write, lost until site writes again. Fix: observer connects first +
+    fresh marks on observer create (covers rebin-while-frozen).
+  - **Freeze overshoot:** flush() returns early when observer null.
+  - **stats.elements unique:** `counted` WeakSet alongside `done`.
+  - **newtab focus steal:** Ctrl/Cmd/Alt guard on type-anywhere-to-focus.
+  - **Coverage tail:** + text-decoration-color, column-rule-color.
+    Still out: text-emphasis-color, -webkit-text-stroke-color, scrollbar-color.
+  - Rig: **64/64 twice** (T15 skips, T16 unique+restyle-rebin, T17 coverage,
+    T18 newtab focus). BUGS.md minor list: 5 fixed/partial, 2 remain
+    (popup double-click race — converges; popup grays — accepted chrome).
 - **v0.7.3 — #2 + #4 fixed (2026-12-23, K: "continue with your extension work")**:
   - **#2:** cache key = raw parsed values (`p.join(",")`), binning spec-exact
     `c !== 0 ? 255 : 0`. Engine rounds fractional rgb() on serialization, so

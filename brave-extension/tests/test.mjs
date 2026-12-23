@@ -1,4 +1,4 @@
-// v0.7.0 headless verification — CDP over node WebSocket.
+// v0.7.4 headless verification — CDP over node WebSocket.
 // Run:  python3 -m http.server 8081 --directory <ext>/tests
 //       brave-origin --headless=new --no-sandbox --disable-gpu \
 //         --load-extension=<ext dir> --remote-debugging-port=9223 \
@@ -247,6 +247,58 @@ const main = async () => {
         await probe.eval(`getComputedStyle(document.getElementById("ok")).color`, false));
   check("T14 #sr computed binned w/ alpha", (await probe.eval(`getComputedStyle(document.getElementById("sr")).color`, false)) === "rgba(255, 0, 0, 0.4)",
         await probe.eval(`getComputedStyle(document.getElementById("sr")).color`, false));
+
+  // ── T16: unique-element stats (v0.7.4) — a site restyle of an already
+  //    binned element bumps writes, NOT elements. The restyle also drives
+  //    T15: our cyan re-write fires a mutation that the NEXT observer
+  //    batch must skip via selfWrote (stats.skips), not re-collect.
+  await browser.send("Target.activateTarget", { targetId: probeT.id }); // rAF needs the visible tab
+  await browser.send("Target.activateTarget", { targetId: probeT.id });
+  await sleep(300);
+  const s16a = (await msg({ type: "vga8ping" }))?.stats;
+  await probe.eval(`document.getElementById("card").style.setProperty("color", "rgb(0, 128, 255)", "important")`, false);
+  await sleep(600);
+  const s16b = (await msg({ type: "vga8ping" }))?.stats;
+  check("T16 restyle bumps writes", s16b?.writes > s16a?.writes, s16a?.writes + " -> " + s16b?.writes);
+  check("T16 restyle keeps elements unique", s16b?.elements === s16a?.elements, s16a?.elements + " -> " + s16b?.elements);
+  check("T16 restyled element re-binned cyan", (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(0, 255, 255)",
+        await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false));
+
+  // ── T15: self-write skip (v0.7.4) — deterministic here: the cyan write
+  //    above was marked, so the batch after it counted a skip instead of
+  //    re-collecting the element. (Boot-time fullPass can run BEFORE the
+  //    observer connects — storage.get races DOMContentLoaded — so a
+  //    first-pass skip is not guaranteed; this one is.)
+  const s15 = (await msg({ type: "vga8ping" }))?.stats;
+  check("T15 self-write skips counted", s15?.skips > 0, "skips=" + s15?.skips);
+
+  // ── T17: coverage tail (v0.7.4) — text-decoration-color + column-rule-color
+  check("T17 decoration color binned magenta", (await probe.eval(`getComputedStyle(document.getElementById("deco")).textDecorationColor`, false)) === "rgb(255, 0, 255)",
+        await probe.eval(`getComputedStyle(document.getElementById("deco")).textDecorationColor`, false));
+  check("T17 column-rule color binned cyan", (await probe.eval(`getComputedStyle(document.getElementById("deco")).columnRuleColor`, false)) === "rgb(0, 255, 255)",
+        await probe.eval(`getComputedStyle(document.getElementById("deco")).columnRuleColor`, false));
+
+  // ── T18: newtab modifier combos (v0.7.4) — Ctrl/Cmd/Alt keys keep their
+  //    shortcuts; plain typing still focuses the search field ──────────
+  const nt = await ext.eval(`(() => {
+    const q = document.getElementById("q");
+    const wasFocused = document.activeElement === q;
+    q.blur();
+    const d = (init) => document.dispatchEvent(new KeyboardEvent("keydown", init));
+    d({ key: "w", ctrlKey: true });
+    const ctrlSteal = document.activeElement === q;
+    d({ key: "w", metaKey: true });
+    const metaSteal = document.activeElement === q;
+    d({ key: "a", altKey: true });
+    const altSteal = document.activeElement === q;
+    d({ key: "x" });
+    return { wasFocused, ctrlSteal, metaSteal, altSteal, plainFocus: document.activeElement === q };
+  })()`);
+  check("T18 search focused on load", nt?.wasFocused === true);
+  check("T18 Ctrl+W no steal", nt?.ctrlSteal === false);
+  check("T18 Cmd+W no steal", nt?.metaSteal === false);
+  check("T18 Alt+A no steal", nt?.altSteal === false);
+  check("T18 plain key focuses search", nt?.plainFocus === true);
 
   const fails = results.filter(r => !r.pass);
   console.log(`\n${results.length - fails.length}/${results.length} passed`);

@@ -221,7 +221,13 @@
         if (v === "" && pri === "") el.style.removeProperty(p);
         else el.style.setProperty(p, v, pri);
       }
-      list.length = 0;
+      // delete, NOT list.length = 0: an emptied-but-present list makes the
+      // next apply() reuse it WITHOUT re-pushing el to touchedEls (the
+      // `if (!list)` guard only fires on undefined) — writes then land in
+      // an orphaned list restoreAll never visits, so the next stop is a
+      // no-op, our output stays inline, and every later include
+      // identical-skips: permanent freeze. Found via T19 (v0.7.5).
+      origins.delete(el);
     }
     touchedEls = [];
   }

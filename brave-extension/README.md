@@ -30,7 +30,7 @@ varies per browser process and can turn a true zero into a 1; the strict
 spec applies exactly to `rgb()`/`rgba()` inputs (engine-rounded integers).
 Unparseable values are skipped (no write), never guessed.
 
-## Per-site controls + debug (v0.7.0 — popup; v0.7.1 switch fix; v0.7.3 norm probe API)
+## Per-site controls + debug (v0.7.0 — popup; v0.7.1 switch fix; v0.7.3 norm probe API; v0.7.5 ops queue — rapid clicks land in order)
 
 Click the toolbar icon for three per-site toggles, all live:
 
@@ -72,7 +72,7 @@ neither and behaves identically.
 - `quantize.js` — color normalizer + per-site settings + debug message API (ISOLATED world — chrome.storage is undefined in MAIN)
 - `main.js` — matchMedia patch (world MAIN): JS color-scheme sniffing also sees dark
 - `popup.html` / `popup.js` — per-site controls + debug view (messages the tab's quantizer; top frame only; `?host=&tab=` test hook)
-- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 64 checks covering every path incl. norm() unit probes, canvas color formats, self-write skip, unique-element stats, newtab focus guard)
+- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 70 checks covering every path incl. norm() unit probes, canvas color formats, self-write skip, unique-element stats, newtab focus guard, popup double-click queue, exclude→include restore cycle)
 - `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline); tools row built from `tools.json`
 - `tools.json` + `tools/` — local tools launcher manifest + embedded copies (source: `~/Aria-Projects/`, copies shipped on version bump)
 

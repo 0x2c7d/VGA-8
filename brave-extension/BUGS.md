@@ -2,7 +2,8 @@
 
 *(Code-logic review 2026-12-22, full read of quantize.js / popup.js / main.js /
 vga8.css / manifest.json / newtab.html+js. K cut: #1 + #3 fixed in v0.7.2,
-#2 + #4 fixed in v0.7.3, minor list mostly fixed in v0.7.4.
+#2 + #4 fixed in v0.7.3, minor list mostly fixed in v0.7.4, v0.7.5: popup
+queue + the restoreAll orphan fix (the big one — see below).
 Status: fixed / open / verify / minor.)*
 
 ## Fixed
@@ -93,11 +94,50 @@ binned (T17). Still untouched: `text-emphasis-color`,
 `-webkit-text-stroke-color`, `scrollbar-color` (scrollbar is vga8.css
 territory anyway).
 
+## Fixed in v0.7.5 (2026-12-23)
+
+### Popup rapid double-click race — FIXED (queue)
+
+Every popup handler did async `getSites()` → compute → `setFlag()` →
+`refresh()`. A fast second click read pre-first-click storage, recomputed
+the same target, and the toggle was lost (two quick clicks = no-op instead
+of back-to-default). Fix: handlers queue through an `ops` promise chain
+(`queue = fn => ops = ops.then(fn).catch(() => {})`) — serialized
+read-modify-write; N rapid clicks land in order. Verified by T19: 2 clicks
+= key deleted + re-bin, 3 clicks = off, labels correct.
+
+### Orphaned origins list → permanent freeze — FIXED (the big one, found via T19)
+
+`restoreAll()` cleared each origins list (`list.length = 0`) but left the
+array in the `origins` WeakMap. The next `apply()` found the existing
+(empty) list via `origins.get(el)`, so the `if (!list)` guard didn't fire
+and `touchedEls.push(el)` was skipped — writes accumulated in an orphaned
+list that `restoreAll` never visits (it iterates `touchedEls`, which stayed
+empty). After one restore cycle the next stop was a no-op: our binned
+output stayed inline, every later include identical-skipped it (inline ==
+output + important), and the page was frozen for good — exclude restored
+nothing, include re-wrote nothing, `stats.writes` stuck.
+
+Fix: `origins.delete(el)` in `restoreAll()` instead of `list.length = 0`,
+so the next apply recreates the list AND re-registers the element in
+`touchedEls`. Rig went 68/70 → 70/70; T19 writes 181 → 271 across the
+re-bin cycle (full page re-binned again).
+
+Debugging path worth remembering: the freeze looked like a restore bug but
+was a WeakMap/touchedEls desync — symptom (writes frozen + cyan inline)
+two steps removed from cause (orphaned list reuse). The temporary
+`DBG restore: N els, M entries` log line made it obvious: every stop after
+the first cycle restored 0 els despite starts that wrote ~90.
+
+### `stats.elements` counts an element once per start — cosmetic (minor)
+
+`counted` is replaced on every start but `stats.elements` is cumulative, so
+elements binned in multiple starts count multiple times (post-reload page:
+11 + 11 = 22 for ~11 unique elements). Harmless stat inflation; left as-is
+(the number is a "bin events" proxy, not a live-unique count).
+
 ## Minor (logged, unscheduled)
 
-- **Rapid double-click race** (popup.js): async storage means a second click
-  can read a stale label; both clicks usually resolve to the same target.
-  Converges via the 1.5s poll.
 - **Popup CSS grays** `#222222`/`#555555` — non-palette (extension chrome,
   not web content; acceptable).
 

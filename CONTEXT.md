@@ -2,9 +2,11 @@
 
 *(Project state lives here. Design philosophy lives in DESIGN.md. memories.md only keeps a pointer.)*
 
-## Status (2026-12-17): done for now, all committed + pushed, tree clean
+## Status (2026-12-23): v0.7.5 done — popup queue + restoreAll orphan fix, rig 70/70 ×2
 - Repo: `~/Aria-Workspace/projects/VGA-8/`, remote `github.com/0x2c7d/VGA-8`, branch main.
-- verify.sh all green, incl. live xdg-mime defaults + pty purity checks.
+- Extension: `brave-extension/` (MV3, unpacked in Brave). Rig: `tests/test.mjs`,
+  **70/70 green twice on two browser processes** (v0.7.5). verify.sh (dotfiles)
+  all green, incl. live xdg-mime defaults + pty purity checks.
 
 ## Structure
 - `README.md` = install-only; `DESIGN.md` = single design doc (absorbed MoreDetails.md).
@@ -59,31 +61,31 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
   - **Fix:** store the actual value when it differs from the default (`DEF` table), delete only when equal. Handler logic was already computing the right target — only setFlag was wrong.
   - **Version source:** quantize.js had `VERSION = "0.7.0"` hardcoded (drift waiting to happen) → now `chrome.runtime.getManifest().version`.
   - **Rig gotcha (big one):** extension page scripts run in an ISOLATED world whose context **CDP never announces** on extension pages — `addScriptToEvaluateOnNewDocument` / default-context eval patch a *different* `chrome.tabs` than popup.js sees. Solution: popup.js got a `?host=&tab=` test hook; rig opens popup.html as a tab with the hook → real DOM clicks (DOM is shared across worlds) → assertions via storage + the probe page. 41/41 green, T11-T13 = full button switch cycles (label, storage, AND quantizer state flip both ways).
-- **v0.7.5 — popup double-click race (IN PROGRESS, 2026-12-23)**:
-  - **Fix applied:** popup.js handlers queue through `ops` promise chain
-    (`queue = fn => ops = ops.then(fn).catch(()=>{})`) — serialized
-    read-modify-write; N rapid clicks land in order. Storage states verified
-    correct (2 clicks = key deleted, 3 = norm:false — log shows all four
-    quantizer events processed in order: excluded→stop→binning→start ×2).
-  - **OPEN MYSTERY (rig 68/70, T19):** after exclude→include cycle,
-    `stats.writes` stays 181 (fullPass wrote ZERO page-wide) and the excluded
-    card shows CYAN rgb(0,255,255) instead of the site's current
-    rgb(0,128,255). Both symptoms consistent: **restoreAll left cyan inline
-    → identical-skip blocked every re-write**. Candidates: (a) card's origins
-    list empty at stop (consumed by an earlier restoreAll — T11-T13 button
-    cycles each stop→restore→start→apply-push; maybe one cycle didn't
-    re-push), (b) T16's apply double-pushed and recorded our own cyan as the
-    "original". **Next step:** minimal standalone repro — bin card → site
-    restyle → exclude (dump card inline) → include (dump inline + writes).
-    Restore works → inline (0,128,255) + writes+1; broken → inline stays
-    cyan + list empty. dbg gotchas: `includes("newtab")` also matches
-    chrome://newtab-footer (use "newtab.html"); bare top-level await in
-    Runtime.evaluate needs async-IIFE wrap (test.mjs pattern); ad-hoc dbg
-    `resp||{err:...}` serializes {err:undefined} as {} — use test.mjs's
-    msg() shape.
-  - T19 expectations corrected: after T16 the card's site color is
-    (0,128,255) → re-bin = cyan, excluded = rgb(0, 128, 255) (not orange —
-    T16's site restyle is the site's own doing).
+- **v0.7.5 — popup double-click race + restoreAll orphan fix (DONE, 2026-12-23)**:
+  - **Popup queue:** handlers serialize through an `ops` promise chain
+    (`queue = fn => ops = ops.then(fn).catch(()=>{})`) — N rapid clicks land
+    in order; 2 clicks = back to default, 3 = off. T19 verifies storage +
+    probe color + labels.
+  - **THE BIG ONE — orphaned origins list → permanent freeze (found via T19):**
+    `restoreAll()` cleared lists (`list.length = 0`) but left them in the
+    `origins` WeakMap → next `apply()` reused the empty list without
+    re-pushing el to `touchedEls` (the `if (!list)` guard only fires on
+    undefined) → writes accumulated in orphaned lists restoreAll never visits
+    → next stop was a no-op → binned output stayed inline → every later
+    include identical-skipped → **page frozen for good** (exclude restored
+    nothing, include re-wrote nothing, writes stuck). Fix: `origins.delete(el)`
+    in restoreAll. Rig 68/70 → **70/70 ×2 on two browser processes**;
+    T19 writes 181 → 271 across the re-bin cycle.
+  - Debugging lesson: symptom (writes frozen + cyan inline) was two steps from
+    cause (WeakMap/touchedEls desync). Temporary `DBG restore: N els, M
+    entries` log made it obvious — every stop after the first cycle restored
+    0 els despite starts writing ~90. Also: `stats.elements` counts an element
+    once per start (counted replaced, stat cumulative) — cosmetic, logged.
+  - dbg gotchas: `includes("newtab")` also matches chrome://newtab-footer
+    (use "newtab.html"); bare top-level await in Runtime.evaluate needs
+    async-IIFE wrap; ad-hoc `resp||{err:...}` hides undefined lastError as {}.
+  - T19 expectations: after T16 the card's site color is (0,128,255) →
+    re-bin = cyan, excluded = rgb(0, 128, 255).
 - **v0.7.4 — minor-list batch (2026-12-23, K: "continue with your extension work")**:
   - **Self-write churn fixed:** `apply()` marks written elements (`selfWrote`
     WeakSet); `onMutations` skips them (`stats.skips` in vga8ping). Marks live

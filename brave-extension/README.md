@@ -69,10 +69,10 @@ neither and behaves identically.
 
 - `manifest.json` — MV3; content_scripts ×2 (MAIN: css+matchMedia · ISOLATED: quantize) + popup + NTP override
 - `vga8.css` — structural theme (geometry, typography, black field, pseudo-elements)
-- `quantize.js` — color normalizer + per-site settings + debug message API (ISOLATED world — chrome.storage is undefined in MAIN)
+- `quantize.js` — color normalizer + per-site settings + debug message API (ISOLATED world — chrome.storage is undefined in MAIN). Walks open shadow trees (v0.7.6); closed roots unreachable.
 - `main.js` — matchMedia patch (world MAIN): JS color-scheme sniffing also sees dark
 - `popup.html` / `popup.js` — per-site controls + debug view (messages the tab's quantizer; top frame only; `?host=&tab=` test hook)
-- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 70 checks covering every path incl. norm() unit probes, canvas color formats, self-write skip, unique-element stats, newtab focus guard, popup double-click queue, exclude→include restore cycle)
+- `tests/` — headless verification rig: `probe.html` + `test.mjs` (CDP over node WebSocket; run instructions in test.mjs header; 78 checks covering every path incl. norm() unit probes, canvas color formats, self-write skip, unique-element stats, newtab focus guard, popup double-click queue, exclude→include restore cycle, shadow DOM binning + observer + restore)
 - `newtab.html` / `newtab.js` — New Tab page (external script: MV3 CSP forbids inline); tools row built from `tools.json`
 - `tools.json` + `tools/` — local tools launcher manifest + embedded copies (source: `~/Aria-Projects/`, copies shipped on version bump)
 

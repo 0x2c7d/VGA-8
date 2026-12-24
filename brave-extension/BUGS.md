@@ -3,7 +3,8 @@
 *(Code-logic review 2026-12-22, full read of quantize.js / popup.js / main.js /
 vga8.css / manifest.json / newtab.html+js. K cut: #1 + #3 fixed in v0.7.2,
 #2 + #4 fixed in v0.7.3, minor list mostly fixed in v0.7.4, v0.7.5: popup
-queue + the restoreAll orphan fix (the big one — see below).
+queue + the restoreAll orphan fix (the big one — see below), v0.7.6: shadow
+DOM coverage.
 Status: fixed / open / verify / minor.)*
 
 ## Fixed
@@ -93,6 +94,23 @@ T18 covers Ctrl/Cmd/Alt no-steal + plain-key focus.
 binned (T17). Still untouched: `text-emphasis-color`,
 `-webkit-text-stroke-color`, `scrollbar-color` (scrollbar is vga8.css
 territory anyway).
+
+## Fixed in v0.7.6 (2026-12-23)
+
+### Shadow DOM coverage gap — FIXED
+
+Open shadow trees are separate trees: `querySelectorAll` and the
+document-level MutationObserver don't reach inside, so shadow-hosted UI
+(web components, custom-element widgets) stayed un-binned and un-observed.
+Fix: `allElements()` expands every open `shadowRoot` (index loop handles
+nesting), and the single observer gets an `observe()` call per open shadow
+root (mutations inside a shadow root never bubble to an ancestor's
+observer). Everything else (`apply`, `restoreAll`, `done`, `selfWrote`)
+is element-keyed and needed no change.
+
+Limits: closed shadow roots stay unreachable (`el.shadowRoot === null`);
+a shadow root attached after start/rebin is picked up on the next
+syncObserver, not live.
 
 ## Fixed in v0.7.5 (2026-12-23)
 

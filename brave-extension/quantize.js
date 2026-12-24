@@ -232,10 +232,24 @@
     touchedEls = [];
   }
 
+  // Open shadow trees are separate trees: querySelectorAll — and the
+  // document-level observer — don't reach inside them. Expand every open
+  // shadowRoot; the index loop handles nesting (shadow hosts found during
+  // expansion get their own roots expanded too). Closed roots
+  // (el.shadowRoot === null) stay unreachable — documented limit.
+  function allElements() {
+    const els = Array.from(document.querySelectorAll("*"));
+    for (let i = 0; i < els.length; i++) {
+      const sr = els[i].shadowRoot;
+      if (sr) for (const c of sr.querySelectorAll("*")) els.push(c);
+    }
+    return els;
+  }
+
   function fullPass() {
     try {
       const jobs = [];
-      for (const el of document.querySelectorAll("*")) collect(el, jobs);
+      for (const el of allElements()) collect(el, jobs);
       apply(jobs);
     } catch (e) {
       logLine("fullPass error: " + e.message);
@@ -266,12 +280,21 @@
     const want = settings.norm && !settings.freeze;
     if (want && !observer) {
       observer = new MutationObserver(onMutations);
-      observer.observe(document, {
+      const opts = {
         childList: true,
         subtree: true,
         attributes: true,
         attributeFilter: ["style"],
-      });
+      };
+      observer.observe(document, opts);
+      // one observer, many roots: mutations inside a shadow root never
+      // reach an ancestor's observer, so each open shadow root needs its
+      // own observe() call. Roots attached after this point are picked up
+      // on the next start/rebin (documented limit, v0.7.6).
+      for (const el of allElements()) {
+        const sr = el.shadowRoot;
+        if (sr) observer.observe(sr, opts);
+      }
       // fresh marks on (re)connect: stale marks from unobserved writes
       // (fullPass before connect, rebin-while-frozen) would otherwise
       // swallow the next site restyle of a marked element

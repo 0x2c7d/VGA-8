@@ -328,6 +328,37 @@ const main = async () => {
         (await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false)) === "rgb(0, 128, 255)",
         await probe.eval(`getComputedStyle(document.getElementById("card")).color`, false));
 
+  // ── T20: shadow DOM coverage (v0.7.6) — open shadow trees are separate
+  //    trees: querySelectorAll and the document observer don't reach them.
+  //    allElements() expands open shadowRoots (nested included) and the
+  //    single MutationObserver watches each root too. Closed roots stay
+  //    unreachable (documented). T19 left the site EXCLUDED — re-include
+  //    first, then run the full shadow cycle.
+  await setSites({});
+  await sleep(500);
+  const shc = `getComputedStyle(document.getElementById("host").shadowRoot.getElementById("scard")).color`;
+  const shbg = `getComputedStyle(document.getElementById("host").shadowRoot.getElementById("scard")).backgroundColor`;
+  const nested = `getComputedStyle(document.getElementById("host").shadowRoot.getElementById("shost").shadowRoot.getElementById("scard2")).color`;
+  check("T20 shadow element binned yellow", (await probe.eval(shc, false)) === "rgb(255, 255, 0)", await probe.eval(shc, false));
+  check("T20 shadow background blacked", (await probe.eval(shbg, false)) === "rgb(0, 0, 0)", await probe.eval(shbg, false));
+  check("T20 nested shadow element binned green", (await probe.eval(nested, false)) === "rgb(0, 255, 0)", await probe.eval(nested, false));
+  // shadow observer: site restyle INSIDE the shadow root re-bins
+  await probe.eval(`document.getElementById("host").shadowRoot.getElementById("scard").style.setProperty("color", "rgb(128, 0, 255)", "important")`, false);
+  await sleep(600);
+  check("T20 shadow observer sees site restyle (magenta)", (await probe.eval(shc, false)) === "rgb(255, 0, 255)", await probe.eval(shc, false));
+  // exclude → shadow elements restored to the site's values
+  // (host-keyed — bare {norm:false} lands at sites top level, host defaults
+  // win, and the "exclude" silently does nothing. Found via T20 dbg run.)
+  await setSites({ "127.0.0.1": { norm: false } });
+  await sleep(500);
+  check("T20 exclude restores shadow element", (await probe.eval(shc, false)) === "rgb(128, 0, 255)", await probe.eval(shc, false));
+  check("T20 exclude restores nested element", (await probe.eval(nested, false)) === "rgb(0, 255, 0)", await probe.eval(nested, false));
+  // include → full re-bin through the shadow tree
+  await setSites({});
+  await sleep(500);
+  check("T20 include re-bins shadow element", (await probe.eval(shc, false)) === "rgb(255, 0, 255)", await probe.eval(shc, false));
+  check("T20 shadow writes counted", (await msg({ type: "vga8ping" }))?.stats?.writes > t19w0, "writes > T19 baseline");
+
   const fails = results.filter(r => !r.pass);
   console.log(`\n${results.length - fails.length}/${results.length} passed`);
   probe.close(); ext.close();

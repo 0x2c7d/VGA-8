@@ -61,6 +61,29 @@ white = chrome+plain text · cyan = orientation/info/in-motion · yellow = find/
   - **Fix:** store the actual value when it differs from the default (`DEF` table), delete only when equal. Handler logic was already computing the right target — only setFlag was wrong.
   - **Version source:** quantize.js had `VERSION = "0.7.0"` hardcoded (drift waiting to happen) → now `chrome.runtime.getManifest().version`.
   - **Rig gotcha (big one):** extension page scripts run in an ISOLATED world whose context **CDP never announces** on extension pages — `addScriptToEvaluateOnNewDocument` / default-context eval patch a *different* `chrome.tabs` than popup.js sees. Solution: popup.js got a `?host=&tab=` test hook; rig opens popup.html as a tab with the hook → real DOM clicks (DOM is shared across worlds) → assertions via storage + the probe page. 41/41 green, T11-T13 = full button switch cycles (label, storage, AND quantizer state flip both ways).
+- **v0.7.6 — shadow DOM coverage (DONE, 2026-12-23)**:
+  - **Gap:** open shadow trees are separate trees — `querySelectorAll` and
+    the document-level observer don't reach inside, so shadow-hosted UI
+    (web components, custom elements) stayed un-binned and un-observed.
+  - **Fix:** `allElements()` expands every open `shadowRoot` (index loop
+    handles nesting — hosts found during expansion get their own roots
+    expanded); the single MutationObserver gets an `observe()` call per
+    open shadow root too (mutations inside a shadow root never reach an
+    ancestor's observer). `apply`/`restoreAll`/`done`/`selfWrote` are
+    element-keyed — unchanged.
+  - **Limits (documented):** closed shadow roots unreachable
+    (`el.shadowRoot === null`); shadow roots attached after start/rebin are
+    picked up on the next syncObserver, not live.
+  - **T20 (8 checks):** binned + black bg, nested shadow, observer sees a
+    site restyle inside the root, exclude restores, include re-bins.
+    **Test gotcha (cost a debug cycle): `setSites` must be host-keyed** —
+    `setSites({norm:false})` writes `sites={"norm":false}` at the TOP
+    level, host lookup defaults to norm=TRUE, and the "exclude" silently
+    no-ops ("settings synced", no stop). Use
+    `setSites({"127.0.0.1": {norm:false}})`. Extension code was correct;
+    the test was wrong. Grep-filtering rig output hid the non-DBG lines
+    that proved it — dump raw, don't filter while debugging.
+  - Rig: **78/78 ×2 on two browser processes**.
 - **v0.7.5 — popup double-click race + restoreAll orphan fix (DONE, 2026-12-23)**:
   - **Popup queue:** handlers serialize through an `ops` promise chain
     (`queue = fn => ops = ops.then(fn).catch(()=>{})`) — N rapid clicks land
